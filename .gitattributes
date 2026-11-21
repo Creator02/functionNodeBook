@@ -1,0 +1,1 @@
+artifacts/FileManagerTool-0.8.3-Setup.exe filter=lfs diff=lfs merge=lfs -text

@@ -1,0 +1,29 @@
+<UserControl x:Class="FileManagerTool.Views.DocumentView" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:local="clr-namespace:FileManagerTool.Views">
+ <DockPanel Background="{DynamicResource WorkspaceBackground}" Margin="14">
+  <StackPanel DockPanel.Dock="Top">
+   <DockPanel Margin="0,0,0,10">
+    <TextBlock x:Name="DocumentName" FontSize="17" FontWeight="SemiBold" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+   </DockPanel>
+   <TextBlock x:Name="PathLabel" FontSize="11" Foreground="#8490A3" TextTrimming="CharacterEllipsis" Margin="0,0,0,10"/>
+   <TextBlock x:Name="Notice" TextWrapping="Wrap" FontSize="11" Foreground="#8792A3" Margin="0,0,0,10" Visibility="Collapsed"/>
+   <ComboBox x:Name="SheetPicker" Visibility="Collapsed" SelectionChanged="OnSheetChanged" Margin="0,0,0,10"/>
+  </StackPanel>
+  <Grid>
+   <TextBlock x:Name="Message" Text="正在加载…" HorizontalAlignment="Center" VerticalAlignment="Center" TextWrapping="Wrap" Margin="20" Foreground="#8490A3"/>
+   <Grid x:Name="EditorPanel" Visibility="Collapsed">
+    <local:LiveMarkdownEditor x:Name="Editor" Foreground="{DynamicResource WorkspaceForeground}" Background="{DynamicResource WorkspaceBackground}" TextChanged="OnEditorChanged" FontFamily="Microsoft YaHei UI" FontSize="16" Padding="20" BorderThickness="0" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"/>
+   </Grid>
+   <Image x:Name="ImagePreview" Stretch="Uniform" Visibility="Collapsed"/>
+   <TextBox x:Name="TextPreview" Visibility="Collapsed" IsReadOnly="True" TextWrapping="Wrap" VerticalContentAlignment="Top" AcceptsReturn="True" VerticalScrollBarVisibility="Auto" FontFamily="Consolas, Microsoft YaHei UI" BorderThickness="0"/>
+   <FlowDocumentScrollViewer x:Name="DocumentPreview" Visibility="Collapsed" IsToolBarVisible="False" VerticalScrollBarVisibility="Auto"/>
+   <DataGrid x:Name="TablePreview" Visibility="Collapsed" IsReadOnly="True" AutoGenerateColumns="True" CanUserAddRows="False" EnableRowVirtualization="True" EnableColumnVirtualization="True" BorderThickness="0"/>
+   <DockPanel x:Name="MediaPanel" Visibility="Collapsed">
+    <StackPanel DockPanel.Dock="Bottom">
+     <Slider x:Name="MediaPosition" Minimum="0" Maximum="1" PreviewMouseLeftButtonUp="OnSeek"/>
+     <StackPanel Orientation="Horizontal" Margin="0,8,0,0"><Button Content="播放" Click="OnPlay"/><Button Content="暂停" Click="OnPause"/><Button Content="停止" Click="OnStop"/><TextBlock Text="音量" VerticalAlignment="Center" Margin="6,0"/><Slider x:Name="Volume" Width="90" Minimum="0" Maximum="1" Value="0.6" ValueChanged="OnVolumeChanged"/></StackPanel>
+    </StackPanel>
+    <MediaElement x:Name="Player" LoadedBehavior="Manual" UnloadedBehavior="Manual" MediaOpened="OnMediaOpened" MediaFailed="OnMediaFailed" Stretch="Uniform"/>
+   </DockPanel>
+  </Grid>
+ </DockPanel>
+</UserControl>

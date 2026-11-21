@@ -1,0 +1,67 @@
+<Window x:Class="FileManagerTool.MainWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:models="clr-namespace:FileManagerTool.Models" xmlns:views="clr-namespace:FileManagerTool.Views"
+ Title="文件管理器" Icon="Assets/FileManagerTool.png" Foreground="{DynamicResource WorkspaceForeground}" Width="1380" Height="850" MinWidth="960" MinHeight="650" WindowStartupLocation="CenterScreen" WindowState="Maximized" AllowDrop="True" Drop="OnDrop" DragOver="OnDragOver" PreviewKeyDown="OnWindowKeyDown">
+ <Window.Resources>
+  <HierarchicalDataTemplate DataType="{x:Type models:NavigationNode}" ItemsSource="{Binding Children}">
+   <StackPanel Orientation="Horizontal" ToolTip="{Binding ToolTip}"><TextBlock Text="{Binding Icon}" Foreground="#74839C" Width="20"/><TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis"/></StackPanel>
+  </HierarchicalDataTemplate>
+  <Style x:Key="NavigationItem" TargetType="TreeViewItem" BasedOn="{StaticResource {x:Type TreeViewItem}}">
+   <Setter Property="IsSelected" Value="{Binding IsSelected, Mode=TwoWay}"/><Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}"/>
+   <Setter Property="Foreground" Value="{DynamicResource WorkspaceForeground}"/>
+   <EventSetter Event="Expanded" Handler="OnNodeExpanded"/>
+   <Style.Triggers><DataTrigger Binding="{Binding File.Exists}" Value="False"><Setter Property="Foreground" Value="#B96545"/></DataTrigger><DataTrigger Binding="{Binding IsMultiSelected}" Value="True"><Setter Property="Background" Value="#CEE4FF"/><Setter Property="Foreground" Value="#17365D"/></DataTrigger></Style.Triggers>
+  </Style>
+  <Style TargetType="TreeViewItem" BasedOn="{StaticResource NavigationItem}"/>
+ </Window.Resources>
+ <Grid>
+  <Grid.RowDefinitions><RowDefinition Height="36"/><RowDefinition Height="*"/><RowDefinition Height="28"/></Grid.RowDefinitions>
+  <Menu Background="{DynamicResource WorkspaceBackground}" Padding="8,3" BorderBrush="#DFE5EF" BorderThickness="0,0,0,1">
+   <MenuItem Header="文件(_F)">
+    <MenuItem x:Name="NewNoteMenu" Header="新建笔记…" InputGestureText="Ctrl+N" Click="OnNewText"/><MenuItem Header="新建顶层分组…" Click="OnAddRoot"/><MenuItem Header="新建子分组…" Click="OnAddChild"/>
+    <Separator/><MenuItem Header="引用文件…" Click="OnAddFiles"/><MenuItem Header="引用目录…" Click="OnAddFolder"/><MenuItem Header="关联磁盘目录…" Click="OnAddDirectoryGroup"/><MenuItem Header="导入文件副本…" Click="OnImportFiles"/>
+    <Separator/><MenuItem x:Name="SaveMenu" Header="保存当前笔记" InputGestureText="Ctrl+S" Click="OnSaveDocument"/><MenuItem x:Name="SaveAsMenu" Header="另存为…" InputGestureText="Ctrl+Shift+S" Click="OnSaveAsDocument"/><MenuItem x:Name="CloseTabMenu" Header="关闭当前标签页" InputGestureText="Ctrl+W" Click="OnCloseCurrentTab"/>
+    <Separator/><MenuItem Header="外部打开当前文件" Click="OnExternalOpen"/><MenuItem Header="在资源管理器中定位" Click="OnLocate"/><MenuItem Header="重新关联当前文件…" Click="OnRelink"/>
+    <Separator/><MenuItem x:Name="CaptureMenu" Header="截图" InputGestureText="Ctrl+Alt+S" Click="OnCapture"/><Separator/><MenuItem Header="退出" Click="OnExit"/>
+   </MenuItem>
+   <MenuItem Header="编辑(_E)"><MenuItem Header="查找…" InputGestureText="Ctrl+F" Click="OnFind"/><MenuItem Header="替换…" InputGestureText="Ctrl+H" Click="OnReplace"/></MenuItem>
+   <MenuItem Header="视图(_V)"><MenuItem x:Name="RefreshMenu" Header="刷新目录" InputGestureText="F5" Click="OnRefresh"/><MenuItem Header="展开分组" Click="OnExpandGroups"/><MenuItem Header="折叠分组" Click="OnCollapseGroups"/></MenuItem>
+   <MenuItem Header="首选项(_P)"><MenuItem Header="设置…" Click="OnPreferences"/></MenuItem>
+  </Menu>
+  <Grid Grid.Row="1">
+   <Grid.ColumnDefinitions><ColumnDefinition Width="*" MinWidth="160"/><ColumnDefinition Width="7"/><ColumnDefinition Width="4*" MinWidth="450"/></Grid.ColumnDefinitions>
+   <Border Background="{DynamicResource WorkspaceBackground}" BorderBrush="#DFE5EF" BorderThickness="0,0,1,0">
+    <DockPanel Margin="12">
+     <StackPanel DockPanel.Dock="Top">
+      <Grid Margin="0,0,0,10"><TextBox x:Name="SearchBox" ToolTip="搜索文件名、路径或标签" TextChanged="OnSearchChanged"/><TextBlock Text="搜索文件名、路径或标签" IsHitTestVisible="False" Foreground="#8A94A5" Margin="10,0" VerticalAlignment="Center"><TextBlock.Style><Style TargetType="TextBlock"><Setter Property="Visibility" Value="Collapsed"/><Style.Triggers><DataTrigger Binding="{Binding Text, ElementName=SearchBox}" Value=""><Setter Property="Visibility" Value="Visible"/></DataTrigger></Style.Triggers></Style></TextBlock.Style></TextBlock></Grid>
+      <CheckBox x:Name="GlobalSearch" Content="搜索全部分组" Margin="3,0,0,12" Checked="OnSearchChanged" Unchecked="OnSearchChanged"/>
+     </StackPanel>
+     <views:MultiSelectTreeView x:Name="GroupTree" Foreground="{DynamicResource WorkspaceForeground}" ItemsSource="{Binding Roots}" ItemContainerStyle="{StaticResource NavigationItem}" Background="Transparent" BorderThickness="0" SelectionSetChanged="OnGroupSelected" ContextMenuOpening="OnTreeMenuOpening">
+      <TreeView.ContextMenu><ContextMenu>
+       <MenuItem Header="新建顶层分组…" Click="OnAddRoot"/><MenuItem Header="新建笔记…" Click="OnNewText"/><MenuItem Header="新建子分组…" Click="OnAddChild"/><MenuItem Header="引用文件…" Click="OnAddFiles"/>
+       <Separator/><MenuItem Header="查看标签…" Click="OnViewTags"/><MenuItem Header="添加标签…" Click="OnAddTags"/><MenuItem Header="删除标签…" Click="OnDeleteTags"/>
+       <Separator/><MenuItem Header="外部打开" Click="OnExternalOpen"/><MenuItem Header="定位" Click="OnLocate"/><MenuItem Header="重新关联…" Click="OnRelink"/><MenuItem Header="将目录建为分组" Click="OnDirectoryItemGroup"/>
+       <Separator/><MenuItem Header="重命名分组…" Click="OnRenameGroup"/><MenuItem Header="移除分组及内容…" Click="OnDeleteGroup"/>
+       <Separator/><MenuItem Header="逻辑删除（仅移除引用）…" Click="OnLogicalDelete" ToolTip="移除当前分组中的文件或目录引用；磁盘原文件和标签保留。"/><MenuItem Header="物理删除（删除磁盘文件）…" Click="OnPhysicalDelete" ToolTip="永久删除选中的磁盘文件或目录，并移除所有分组中对应的引用。"/>
+      </ContextMenu></TreeView.ContextMenu>
+     </views:MultiSelectTreeView>
+    </DockPanel>
+   </Border>
+   <GridSplitter Grid.Column="1" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" ResizeDirection="Columns" ResizeBehavior="PreviousAndNext" Background="#DDE4EF" ShowsPreview="True" ToolTip="拖动调整目录与内容区域的宽度"/>
+   <Grid Grid.Column="2" Margin="8">
+    <TextBlock x:Name="EmptyWorkspace" Text="通过“文件”菜单新建顶层分组，再添加文件或笔记" Foreground="#8995A6" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+    <TabControl x:Name="DocumentTabs" SelectionChanged="OnDocumentTabSelected" Visibility="Collapsed" Background="{DynamicResource WorkspaceBackground}" BorderBrush="#E0E5EF">
+     <TabControl.Template><ControlTemplate TargetType="TabControl"><Grid KeyboardNavigation.TabNavigation="Local">
+      <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+      <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="32"/></Grid.ColumnDefinitions>
+       <views:OverflowTabPanel x:Name="HeaderPanel" IsItemsHost="True" OverflowChanged="OnTabOverflowChanged"/>
+       <Button x:Name="HiddenTabsButton" Grid.Column="1" Content="⌄" Style="{StaticResource IconButton}" Visibility="Hidden" ToolTip="展开隐藏的标签页" Click="OnHiddenTabs"/>
+      </Grid>
+      <Border Grid.Row="1" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1"><ContentPresenter x:Name="PART_SelectedContentHost" ContentSource="SelectedContent"/></Border>
+     </Grid></ControlTemplate></TabControl.Template>
+     <TabControl.ItemContainerStyle><Style TargetType="TabItem" BasedOn="{StaticResource {x:Type TabItem}}"><Setter Property="ToolTip" Value="{Binding File.Path}"/><EventSetter Event="PreviewMouseRightButtonDown" Handler="OnTabRightClick"/></Style></TabControl.ItemContainerStyle>
+     <TabControl.ItemTemplate><DataTemplate><DockPanel MaxWidth="260"><Button DockPanel.Dock="Right" Content="×" Style="{StaticResource TabCloseButton}" Tag="{Binding Content, RelativeSource={RelativeSource AncestorType=TabItem}}" Click="OnCloseTab" ToolTip="关闭标签页"/><TextBlock Text="{Binding Content.DocumentTitle, RelativeSource={RelativeSource AncestorType=TabItem}}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/></DockPanel></DataTemplate></TabControl.ItemTemplate>
+    </TabControl>
+   </Grid>
+  </Grid>
+  <Border Grid.Row="2" Background="#EAF0F8"><TextBlock Text="{Binding Status}" Margin="14,0" VerticalAlignment="Center" Foreground="#63718A" FontSize="11" TextTrimming="CharacterEllipsis"/></Border>
+ </Grid>
+</Window>

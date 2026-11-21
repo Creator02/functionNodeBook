@@ -1,0 +1,24 @@
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31903.59
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "FileManagerTool", "src\FileManagerTool\FileManagerTool.csproj", "{9200EB8D-1C8D-4499-B170-F15DE5619C6D}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "FileManagerTool.Tests", "tests\FileManagerTool.Tests\FileManagerTool.Tests.csproj", "{B7452FF0-2E4A-442B-9630-74107E7F156D}"
+EndProject
+Global
+ GlobalSection(SolutionConfigurationPlatforms) = preSolution
+  Debug|Any CPU = Debug|Any CPU
+  Release|Any CPU = Release|Any CPU
+ EndGlobalSection
+ GlobalSection(ProjectConfigurationPlatforms) = postSolution
+  {9200EB8D-1C8D-4499-B170-F15DE5619C6D}.Debug|Any CPU.ActiveCfg = Debug|AnyCPU
+  {9200EB8D-1C8D-4499-B170-F15DE5619C6D}.Debug|Any CPU.Build.0 = Debug|AnyCPU
+  {9200EB8D-1C8D-4499-B170-F15DE5619C6D}.Release|Any CPU.ActiveCfg = Release|AnyCPU
+  {9200EB8D-1C8D-4499-B170-F15DE5619C6D}.Release|Any CPU.Build.0 = Release|AnyCPU
+  {B7452FF0-2E4A-442B-9630-74107E7F156D}.Debug|Any CPU.ActiveCfg = Debug|AnyCPU
+  {B7452FF0-2E4A-442B-9630-74107E7F156D}.Debug|Any CPU.Build.0 = Debug|AnyCPU
+  {B7452FF0-2E4A-442B-9630-74107E7F156D}.Release|Any CPU.ActiveCfg = Release|AnyCPU
+  {B7452FF0-2E4A-442B-9630-74107E7F156D}.Release|Any CPU.Build.0 = Release|AnyCPU
+ EndGlobalSection
+EndGlobal

@@ -1,0 +1,35 @@
+Microsoft D3DCompiler_47 redistributable
+Copyright Microsoft Corporation. Microsoft license terms apply.
+
+This application redistributes the Microsoft-signed shader compiler with the
+application, not as a standalone offering and not into Windows system folders.
+It is extracted without modifying its bytes from the official .NET 6.0.36
+Windows Desktop runtime archive. The distributed filename is restored from
+D3DCompiler_47_cor3.dll to D3DCompiler_47.dll. Its internal original filename
+is d3dcompiler_47.dll. File version: 10.0.22621.3233.
+
+Microsoft redistribution documentation:
+https://github.com/dotnet/wpf/blob/main/Documentation/redistributables.md
+https://learn.microsoft.com/en-us/windows/win32/directx-sdk--august-2009-
+
+Applicable Microsoft .NET Library license terms:
+https://dotnet.microsoft.com/en-us/dotnet_library_license.htm
+Microsoft reserves all rights except those granted by the applicable terms.
+The application's own license does not replace Microsoft's terms for this DLL.
+
+Official release metadata:
+https://builds.dotnet.microsoft.com/dotnet/release-metadata/6.0/releases.json
+
+x86 archive:
+https://builds.dotnet.microsoft.com/dotnet/WindowsDesktop/6.0.36/windowsdesktop-runtime-6.0.36-win-x86.zip
+SHA-512:
+C137DE6E19760936986FEE027696C824E904B4094D5FC882A22593819C8D08715597D89004DD97042B8E89E4E49EB1052C5D79CB0002F0F5FD057F198686D0C9
+x86 DLL SHA-256:
+B6BB03086BF06F348A21618E5D5767ABA764D07A40A2872BE486B8A70D9AA1EB
+
+x64 archive:
+https://builds.dotnet.microsoft.com/dotnet/WindowsDesktop/6.0.36/windowsdesktop-runtime-6.0.36-win-x64.zip
+SHA-512:
+CEE88FEF07643DCEB3D34EA71B64EEAE85B8E39E7042BC4D35BC3A1F1DF29373681DC48E31C01C9F593EC412699F6762B6FC5817433283C89DF35A27CE8885BF
+x64 DLL SHA-256:
+A05D04A270F68C8C6D6EA2D23BEBF8CD1D5453B26B5442FA54965F90F1C62082

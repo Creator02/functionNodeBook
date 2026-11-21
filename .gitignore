@@ -1,0 +1,12 @@
+.vs/
+**/bin/
+**/obj/
+packages/
+artifacts/*
+!artifacts/FileManagerTool-0.8.3-Setup.exe
+**/data/
+**/state/
+**/cache/
+*.user
+*.suo
+*.sqlite*
