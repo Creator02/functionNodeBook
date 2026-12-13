@@ -10,12 +10,12 @@ namespace FileManagerTool.Views
     {
         public DeletionConfirmationDialog(Window owner, IReadOnlyList<DeletionTarget> targets)
         {
-            Owner = owner; Title = "确认物理删除"; Width = 740; Height = 470;
+            Owner = owner; Title = "确认永久删除"; Width = 740; Height = 470;
             MinWidth = 540; MinHeight = 350; WindowStartupLocation = WindowStartupLocation.CenterOwner;
             var panel = new DockPanel { Margin = new Thickness(20) }; Content = panel;
             var warning = new TextBlock
             {
-                Text = "将永久删除以下 " + targets.Count + " 个磁盘项目，目录包含其全部内容。\n所有对应引用及关联目录分组会移除；分组内指向范围外的磁盘文件不会删除。\n未保存的编辑会先保留草稿。此操作不可撤销，请核对完整路径。",
+                Text = "永久删除以下 " + targets.Count + " 项？文件夹中的所有内容也会删除，且不会放入回收站。\n其他分组中的相同文件也会从列表移除，相关文件夹分组会一并移除。分组中位于删除范围之外的文件不受影响。\n未保存的修改会先保留为草稿。此操作无法撤销，请确认下方文件位置。",
                 Foreground = Brushes.DarkRed, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 14)
             };
             DockPanel.SetDock(warning, Dock.Top); panel.Children.Add(warning);

@@ -16,15 +16,15 @@
   <Grid.RowDefinitions><RowDefinition Height="36"/><RowDefinition Height="*"/><RowDefinition Height="28"/></Grid.RowDefinitions>
   <Menu Background="{DynamicResource WorkspaceBackground}" Padding="8,3" BorderBrush="#DFE5EF" BorderThickness="0,0,0,1">
    <MenuItem Header="文件(_F)">
-    <MenuItem x:Name="NewNoteMenu" Header="新建笔记…" InputGestureText="Ctrl+N" Click="OnNewText"/><MenuItem Header="新建顶层分组…" Click="OnAddRoot"/><MenuItem Header="新建子分组…" Click="OnAddChild"/>
-    <Separator/><MenuItem Header="引用文件…" Click="OnAddFiles"/><MenuItem Header="引用目录…" Click="OnAddFolder"/><MenuItem Header="关联磁盘目录…" Click="OnAddDirectoryGroup"/><MenuItem Header="导入文件副本…" Click="OnImportFiles"/>
+    <MenuItem x:Name="NewNoteMenu" Header="新建笔记…" InputGestureText="Ctrl+N" Click="OnNewText"/><MenuItem Header="新建分组…" Click="OnAddRoot"/><MenuItem Header="新建子分组…" Click="OnAddChild"/>
+    <Separator/><MenuItem Header="添加文件…" Click="OnAddFiles" ToolTip="将文件添加到分组，文件保留在原位置，不移动或复制。"/><MenuItem Header="添加文件夹…" Click="OnAddFolder" ToolTip="将文件夹添加到分组，文件夹及其中的文件保留在原位置。"/><MenuItem Header="用文件夹新建分组…" Click="OnAddDirectoryGroup" ToolTip="选择一个文件夹作为分组，显示其中的文件；原文件位置不变。"/><MenuItem Header="复制文件到分组…" Click="OnImportFiles" ToolTip="将文件复制到程序 data 文件夹中，原文件保留。"/>
     <Separator/><MenuItem x:Name="SaveMenu" Header="保存当前笔记" InputGestureText="Ctrl+S" Click="OnSaveDocument"/><MenuItem x:Name="SaveAsMenu" Header="另存为…" InputGestureText="Ctrl+Shift+S" Click="OnSaveAsDocument"/><MenuItem x:Name="CloseTabMenu" Header="关闭当前标签页" InputGestureText="Ctrl+W" Click="OnCloseCurrentTab"/>
-    <Separator/><MenuItem Header="外部打开当前文件" Click="OnExternalOpen"/><MenuItem Header="在资源管理器中定位" Click="OnLocate"/><MenuItem Header="重新关联当前文件…" Click="OnRelink"/>
+    <Separator/><MenuItem Header="用其他程序打开" Click="OnExternalOpen"/><MenuItem Header="打开所在文件夹" Click="OnLocate"/><MenuItem Header="重新选择文件位置…" Click="OnRelink"/>
     <Separator/><MenuItem x:Name="CaptureMenu" Header="截图" InputGestureText="Ctrl+Alt+S" Click="OnCapture"/><Separator/><MenuItem Header="退出" Click="OnExit"/>
    </MenuItem>
    <MenuItem Header="编辑(_E)"><MenuItem Header="查找…" InputGestureText="Ctrl+F" Click="OnFind"/><MenuItem Header="替换…" InputGestureText="Ctrl+H" Click="OnReplace"/></MenuItem>
-   <MenuItem Header="视图(_V)"><MenuItem x:Name="RefreshMenu" Header="刷新目录" InputGestureText="F5" Click="OnRefresh"/><MenuItem Header="展开分组" Click="OnExpandGroups"/><MenuItem Header="折叠分组" Click="OnCollapseGroups"/></MenuItem>
-   <MenuItem Header="首选项(_P)"><MenuItem Header="设置…" Click="OnPreferences"/></MenuItem>
+   <MenuItem Header="视图(_V)"><MenuItem x:Name="RefreshMenu" Header="刷新列表" InputGestureText="F5" Click="OnRefresh"/><MenuItem Header="展开分组" Click="OnExpandGroups"/><MenuItem Header="折叠分组" Click="OnCollapseGroups"/></MenuItem>
+   <MenuItem Header="设置(_P)" Click="OnPreferences"/>
   </Menu>
   <Grid Grid.Row="1">
    <Grid.ColumnDefinitions><ColumnDefinition Width="*" MinWidth="160"/><ColumnDefinition Width="7"/><ColumnDefinition Width="4*" MinWidth="450"/></Grid.ColumnDefinitions>
@@ -36,24 +36,25 @@
      </StackPanel>
      <views:MultiSelectTreeView x:Name="GroupTree" Foreground="{DynamicResource WorkspaceForeground}" ItemsSource="{Binding Roots}" ItemContainerStyle="{StaticResource NavigationItem}" Background="Transparent" BorderThickness="0" SelectionSetChanged="OnGroupSelected" ContextMenuOpening="OnTreeMenuOpening">
       <TreeView.ContextMenu><ContextMenu>
-       <MenuItem Header="新建顶层分组…" Click="OnAddRoot"/><MenuItem Header="新建笔记…" Click="OnNewText"/><MenuItem Header="新建子分组…" Click="OnAddChild"/><MenuItem Header="引用文件…" Click="OnAddFiles"/>
+       <MenuItem Header="新建分组…" Click="OnAddRoot"/><MenuItem Header="新建笔记…" Click="OnNewText"/><MenuItem Header="新建子分组…" Click="OnAddChild"/><MenuItem Header="添加文件…" Click="OnAddFiles" ToolTip="将文件添加到分组，文件保留在原位置，不移动或复制。"/>
        <Separator/><MenuItem Header="查看标签…" Click="OnViewTags"/><MenuItem Header="添加标签…" Click="OnAddTags"/><MenuItem Header="删除标签…" Click="OnDeleteTags"/>
-       <Separator/><MenuItem Header="外部打开" Click="OnExternalOpen"/><MenuItem Header="定位" Click="OnLocate"/><MenuItem Header="重新关联…" Click="OnRelink"/><MenuItem Header="将目录建为分组" Click="OnDirectoryItemGroup"/>
-       <Separator/><MenuItem Header="重命名分组…" Click="OnRenameGroup"/><MenuItem Header="移除分组及内容…" Click="OnDeleteGroup"/>
-       <Separator/><MenuItem Header="逻辑删除（仅移除引用）…" Click="OnLogicalDelete" ToolTip="移除当前分组中的文件或目录引用；磁盘原文件和标签保留。"/><MenuItem Header="物理删除（删除磁盘文件）…" Click="OnPhysicalDelete" ToolTip="永久删除选中的磁盘文件或目录，并移除所有分组中对应的引用。"/>
+       <Separator/><MenuItem Header="转为 DOCX" Click="OnConvertPdfToDocx" ToolTip="提取文字、复制图片、按线框恢复原生表格并识别书签标题。无边框表格及图片裁剪/旋转可能不完整；扫描页保留为图片，文字不可编辑。"/>
+       <Separator/><MenuItem Header="用其他程序打开" Click="OnExternalOpen"/><MenuItem Header="打开所在文件夹" Click="OnLocate"/><MenuItem Header="重新选择文件位置…" Click="OnRelink"/><MenuItem Header="用此文件夹新建分组" Click="OnDirectoryItemGroup"/>
+       <Separator/><MenuItem Header="重命名分组…" Click="OnRenameGroup"/><MenuItem Header="移除分组（保留原文件）…" Click="OnDeleteGroup"/>
+       <Separator/><MenuItem Header="从列表移除（保留原文件）…" Click="OnLogicalDelete" ToolTip="从当前分组的列表中移除所选项目；原文件和标签会保留。"/><MenuItem Header="永久删除文件…" Click="OnPhysicalDelete" ToolTip="永久删除所选文件或文件夹，不放入回收站；同时从所有分组中移除这些项目。"/>
       </ContextMenu></TreeView.ContextMenu>
      </views:MultiSelectTreeView>
     </DockPanel>
    </Border>
-   <GridSplitter Grid.Column="1" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" ResizeDirection="Columns" ResizeBehavior="PreviousAndNext" Background="#DDE4EF" ShowsPreview="True" ToolTip="拖动调整目录与内容区域的宽度"/>
+   <GridSplitter Grid.Column="1" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" ResizeDirection="Columns" ResizeBehavior="PreviousAndNext" Background="#DDE4EF" ShowsPreview="True" ToolTip="拖动调整左侧列表与内容区域的宽度"/>
    <Grid Grid.Column="2" Margin="8">
-    <TextBlock x:Name="EmptyWorkspace" Text="通过“文件”菜单新建顶层分组，再添加文件或笔记" Foreground="#8995A6" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+    <TextBlock x:Name="EmptyWorkspace" Text="通过“文件”菜单新建分组，再添加文件或笔记" Foreground="#8995A6" HorizontalAlignment="Center" VerticalAlignment="Center"/>
     <TabControl x:Name="DocumentTabs" SelectionChanged="OnDocumentTabSelected" Visibility="Collapsed" Background="{DynamicResource WorkspaceBackground}" BorderBrush="#E0E5EF">
      <TabControl.Template><ControlTemplate TargetType="TabControl"><Grid KeyboardNavigation.TabNavigation="Local">
       <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
       <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="32"/></Grid.ColumnDefinitions>
        <views:OverflowTabPanel x:Name="HeaderPanel" IsItemsHost="True" OverflowChanged="OnTabOverflowChanged"/>
-       <Button x:Name="HiddenTabsButton" Grid.Column="1" Content="⌄" Style="{StaticResource IconButton}" Visibility="Hidden" ToolTip="展开隐藏的标签页" Click="OnHiddenTabs"/>
+       <Button x:Name="HiddenTabsButton" Grid.Column="1" Content="⌄" Style="{StaticResource IconButton}" Visibility="Hidden" ToolTip="查看更多标签页" Click="OnHiddenTabs"/>
       </Grid>
       <Border Grid.Row="1" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1"><ContentPresenter x:Name="PART_SelectedContentHost" ContentSource="SelectedContent"/></Border>
      </Grid></ControlTemplate></TabControl.Template>

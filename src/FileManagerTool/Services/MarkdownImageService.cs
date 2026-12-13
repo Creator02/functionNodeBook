@@ -45,7 +45,7 @@ namespace FileManagerTool.Services
                 if (uri.IsFile || uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps) return uri;
                 throw new InvalidDataException("图片地址仅支持本地文件和 HTTP/HTTPS。");
             }
-            if (string.IsNullOrEmpty(notePath)) throw new InvalidDataException("无法确定笔记的图片目录。");
+            if (string.IsNullOrEmpty(notePath)) throw new InvalidDataException("无法确定笔记图片所在的文件夹。");
             string relativePath = Uri.UnescapeDataString(destination).Replace('/', Path.DirectorySeparatorChar);
             return new Uri(Path.GetFullPath(Path.Combine(Path.GetDirectoryName(Path.GetFullPath(notePath)), relativePath)));
         }

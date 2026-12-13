@@ -70,6 +70,13 @@ try {
         if (-not (Test-Path -LiteralPath $compilerPath) -or
             (Get-FileHash -LiteralPath $compilerPath -Algorithm SHA256).Hash -ne (Get-FileHash -LiteralPath $expectedCompiler -Algorithm SHA256).Hash) { throw ('Installed compiler missing or changed: ' + $architecture) }
     }
+    foreach ($relativePath in @('Tesseract.dll', 'x86\tesseract50.dll', 'x86\leptonica-1.82.0.dll', 'x64\tesseract50.dll', 'x64\leptonica-1.82.0.dll', 'tessdata\chi_sim.traineddata', 'tessdata\eng.traineddata')) {
+        $installedOcrPath = Join-Path $installRoot $relativePath
+        $expectedOcrPath = Join-Path $repositoryRoot ('src\FileManagerTool\bin\Release\' + $relativePath)
+        if (-not (Test-Path -LiteralPath $installedOcrPath) -or
+            (Get-FileHash -LiteralPath $installedOcrPath -Algorithm SHA256).Hash -ne (Get-FileHash -LiteralPath $expectedOcrPath -Algorithm SHA256).Hash) { throw ('Installed OCR component missing or changed: ' + $relativePath) }
+    }
+    Write-Output 'PASS Install_OfflineOcr_BundlesMatchingNativeEnginesAndLanguageModels'
     if (Select-String -LiteralPath (Join-Path $checkRoot 'install.log') -Pattern 'Installing Microsoft windows6.1-kb4019990' -Quiet) { throw 'Installer still attempted to install the retired WPF system update.' }
     $expectedPath = if ($originalPath.Value -eq '') { $installRoot } else { $originalPath.Value + ';' + $installRoot }
     $actualPath = Read-UserPath

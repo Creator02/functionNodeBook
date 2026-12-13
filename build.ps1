@@ -14,6 +14,7 @@ if (-not $msbuildPath) { throw 'MSBuild was not found.' }
 Push-Location $PSScriptRoot
 try {
     & (Join-Path $PSScriptRoot 'installer\PrepareWpfRedist.ps1')
+    & (Join-Path $PSScriptRoot 'installer\PrepareOcrData.ps1')
     & $msbuildPath FileManagerTool.sln /restore "/p:Configuration=$Configuration" /nologo /verbosity:minimal
     if ($LASTEXITCODE -ne 0) { throw 'Build failed.' }
     if ($Test) {

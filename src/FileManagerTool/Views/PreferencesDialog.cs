@@ -20,7 +20,7 @@ namespace FileManagerTool.Views
 
         public PreferencesDialog(Window owner, AppPreferences current, Func<AppPreferences, bool> apply, bool showScreenshots = false)
         {
-            Owner = owner; Title = "首选项"; Width = 590; Height = 520;
+            Owner = owner; Title = "设置"; Width = 590; Height = 520;
             MinWidth = 550; MinHeight = 480; WindowStartupLocation = WindowStartupLocation.CenterOwner;
             FontFamily = new FontFamily("Microsoft YaHei UI"); FontSize = 13;
             Background = new SolidColorBrush(Color.FromRgb(244, 246, 250));
@@ -36,11 +36,11 @@ namespace FileManagerTool.Views
             var tabs = new TabControl(); layout.Children.Add(tabs);
 
             var appearance = CreatePage(tabs, "外观");
-            appearance.Children.Add(new TextBlock { Text = "应用背景颜色（#RRGGBB）" });
+            appearance.Children.Add(new TextBlock { Text = "背景颜色" });
             var colorRow = new DockPanel { Margin = new Thickness(0, 12, 0, 0) };
             var chooseColor = new Button { Content = "选择颜色…", Margin = new Thickness(8, 0, 0, 0) };
             DockPanel.SetDock(chooseColor, Dock.Right); colorRow.Children.Add(chooseColor);
-            _background = new TextBox { Text = current.Background }; colorRow.Children.Add(_background); appearance.Children.Add(colorRow);
+            _background = new TextBox { Text = current.Background, ToolTip = "颜色代码，例如 #F4F6FA；也可点击“选择颜色”。" }; colorRow.Children.Add(_background); appearance.Children.Add(colorRow);
             chooseColor.Click += (sender, args) =>
             {
                 using (var dialog = new Forms.ColorDialog { FullOpen = true })
@@ -62,21 +62,21 @@ namespace FileManagerTool.Views
 
             var screenshots = CreatePage(tabs, "截图");
             screenshots.Children.Add(new TextBlock { Text = "截图保存位置", FontWeight = FontWeights.SemiBold });
-            screenshots.Children.Add(new TextBlock { Text = "仅在框选后勾选“保存图片并插入笔记”时写入文件；只复制或钉图不会自动保存。", TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 16) });
-            var besideNote = new RadioButton { Content = "笔记同目录下的“截图”文件夹", GroupName = "ScreenshotLocation", Margin = new Thickness(0, 0, 0, 14), IsChecked = string.IsNullOrWhiteSpace(current.ScreenshotDirectory) };
-            _fixedDirectory = new RadioButton { Content = "固定目录", GroupName = "ScreenshotLocation", IsChecked = !string.IsNullOrWhiteSpace(current.ScreenshotDirectory) };
+            screenshots.Children.Add(new TextBlock { Text = "复制的截图可直接粘贴到笔记；粘贴时会将 PNG 保存到笔记旁的“截图”文件夹。", TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 8, 0, 16) });
+            var besideNote = new RadioButton { Content = "笔记所在文件夹中的“截图”文件夹", GroupName = "ScreenshotLocation", Margin = new Thickness(0, 0, 0, 14), IsChecked = string.IsNullOrWhiteSpace(current.ScreenshotDirectory) };
+            _fixedDirectory = new RadioButton { Content = "指定文件夹", GroupName = "ScreenshotLocation", IsChecked = !string.IsNullOrWhiteSpace(current.ScreenshotDirectory) };
             screenshots.Children.Add(besideNote); screenshots.Children.Add(_fixedDirectory);
             var directoryRow = new DockPanel { Margin = new Thickness(20, 10, 0, 0), IsEnabled = _fixedDirectory.IsChecked == true };
-            var browse = new Button { Content = "选择目录…", Margin = new Thickness(8, 0, 0, 0) };
+            var browse = new Button { Content = "选择文件夹…", Margin = new Thickness(8, 0, 0, 0) };
             DockPanel.SetDock(browse, Dock.Right); directoryRow.Children.Add(browse);
             _screenshotDirectory = new TextBox { Text = current.ScreenshotDirectory ?? "", IsReadOnly = true, ToolTip = current.ScreenshotDirectory };
-            System.Windows.Automation.AutomationProperties.SetName(_screenshotDirectory, "截图固定保存目录");
+            System.Windows.Automation.AutomationProperties.SetName(_screenshotDirectory, "截图保存文件夹");
             directoryRow.Children.Add(_screenshotDirectory); screenshots.Children.Add(directoryRow);
             _fixedDirectory.Checked += (sender, args) => directoryRow.IsEnabled = true;
             _fixedDirectory.Unchecked += (sender, args) => directoryRow.IsEnabled = false;
             browse.Click += (sender, args) =>
             {
-                using (var dialog = new Forms.FolderBrowserDialog { Description = "选择截图保存目录", SelectedPath = _screenshotDirectory.Text, ShowNewFolderButton = true })
+                using (var dialog = new Forms.FolderBrowserDialog { Description = "选择截图保存文件夹", SelectedPath = _screenshotDirectory.Text, ShowNewFolderButton = true })
                     if (dialog.ShowDialog(new DialogOwner(this)) == Forms.DialogResult.OK)
                     {
                         _screenshotDirectory.Text = dialog.SelectedPath;
@@ -88,14 +88,14 @@ namespace FileManagerTool.Views
             {
                 try
                 {
-                    if (_fixedDirectory.IsChecked == true && string.IsNullOrWhiteSpace(_screenshotDirectory.Text)) throw new ArgumentException("请先选择截图固定保存目录。");
+                    if (_fixedDirectory.IsChecked == true && string.IsNullOrWhiteSpace(_screenshotDirectory.Text)) throw new ArgumentException("请先选择截图保存文件夹。");
                     var value = new AppPreferences { Background = _background.Text.Trim(), ScreenshotDirectory = _fixedDirectory.IsChecked == true ? _screenshotDirectory.Text : null };
                     foreach (var entry in _shortcuts) value.Shortcuts[entry.Key] = entry.Value.Text;
                     value.Validate();
                     if (!apply(value)) return;
                     Preferences = value; DialogResult = true;
                 }
-                catch (Exception exception) { _hint.Text = "设置未应用：" + exception.Message; }
+                catch (Exception exception) { _hint.Text = "设置未保存：" + exception.Message; }
             };
         }
 

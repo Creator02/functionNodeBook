@@ -47,8 +47,8 @@ namespace FileManagerTool.Services
             {
                 var table = new DataTable();
                 table.Columns.Add("名称"); table.Columns.Add("类型");
-                foreach (string entry in Directory.EnumerateFileSystemEntries(path).Take(RowLimit)) table.Rows.Add(Path.GetFileName(entry), Directory.Exists(entry) ? "目录" : Path.GetExtension(entry));
-                return new PreviewData { Kind = "table", Table = table, Notice = "目录内容预览，最多显示 2000 项。可用“目录建组”将此目录加入左侧。" };
+                foreach (string entry in Directory.EnumerateFileSystemEntries(path).Take(RowLimit)) table.Rows.Add(Path.GetFileName(entry), Directory.Exists(entry) ? "文件夹" : Path.GetExtension(entry));
+                return new PreviewData { Kind = "table", Table = table, Notice = "文件夹预览，最多显示 2000 项。可右键选择“用此文件夹新建分组”，添加到左侧列表。" };
             }
             string extension = Path.GetExtension(path).ToLowerInvariant();
             if (new[] { ".png", ".jpg", ".jpeg", ".bmp", ".gif", ".tif", ".tiff", ".ico" }.Contains(extension))
@@ -62,7 +62,7 @@ namespace FileManagerTool.Services
                     return new PreviewData { Kind = "image", Image = image, Notice = "图片适应窗口显示，GIF 显示首帧。" };
                 }
             }
-            if (new[] { ".mp4", ".wmv", ".avi", ".mov", ".mkv", ".mp3", ".wav", ".m4a", ".wma" }.Contains(extension)) return new PreviewData { Kind = "media", Notice = "播放能力取决于系统编解码器。可使用“外部打开”调用已安装的播放器。" };
+            if (new[] { ".mp4", ".wmv", ".avi", ".mov", ".mkv", ".mp3", ".wav", ".m4a", ".wma" }.Contains(extension)) return new PreviewData { Kind = "media", Notice = "部分音视频可能无法在这里播放。可选择“用其他程序打开”，使用电脑上的播放器。" };
             if (extension == ".docx") return ReadWord(path);
             if (extension == ".xlsx") return ReadExcel(path, sheet);
             if (new[] { ".txt", ".md", ".markdown", ".json", ".xml", ".log", ".csv", ".tsv", ".ini", ".yml", ".yaml", ".cs", ".js", ".py", ".html", ".css", ".sql", ".ps1" }.Contains(extension))
@@ -70,7 +70,7 @@ namespace FileManagerTool.Services
                 string text = ReadText(path);
                 return new PreviewData { Kind = extension == ".md" || extension == ".markdown" ? "markdown" : "text", Text = text, Notice = new FileInfo(path).Length > 1024 * 1024 ? "大文件仅预览前约 100 万字符。" : "" };
             }
-            return new PreviewData { Kind = "message", Text = extension == ".doc" || extension == ".xls" ? "旧版 Office 格式请使用外部程序打开，或转换为 DOCX / XLSX 后预览。" : "此格式可通过“外部打开”查看。" };
+            return new PreviewData { Kind = "message", Text = extension == ".doc" || extension == ".xls" ? "旧版 Office 格式请使用外部程序打开，或转换为 DOCX / XLSX 后预览。" : "此格式可通过“用其他程序打开”查看。" };
         }
 
         private static string ReadText(string path)

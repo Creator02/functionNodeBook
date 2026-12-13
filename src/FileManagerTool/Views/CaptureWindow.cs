@@ -19,15 +19,15 @@ namespace FileManagerTool.Views
         private readonly TextBlock _hint;
         private readonly BitmapSource _screen;
         private readonly Path _shade;
-        private readonly CheckBox _saveToNote;
         private Point _start;
         private bool _dragging;
+        private ScreenshotEditor _editor;
         public BitmapSource Result { get; private set; }
         public bool PinRequested { get; private set; }
-        public bool SaveToNote => _saveToNote.IsChecked == true;
         public Point SelectionOrigin { get; private set; }
+        public double DisplayScale => _editor?.ZoomFactor ?? 1;
 
-        public CaptureWindow(bool allowSaveToNote = false)
+        public CaptureWindow()
         {
             Title = "截图选择";
             _screen = ScreenCaptureService.CapturePrimaryScreen();
@@ -49,7 +49,7 @@ namespace FileManagerTool.Views
             _canvas.Children.Add(_selection);
             _hint = new TextBlock
             {
-                Text = "拖动框选 · 松开后选择复制或钉图 · Esc / 右键取消",
+                Text = "拖动框选 · Esc / 右键取消",
                 Foreground = Brushes.White, Background = Brushes.Black,
                 Padding = new Thickness(10), IsHitTestVisible = false
             };
@@ -57,21 +57,11 @@ namespace FileManagerTool.Views
             Canvas.SetLeft(_hint, 12);
             _canvas.Children.Add(_hint);
             var actions = new StackPanel { Orientation = Orientation.Horizontal };
-            _saveToNote = new CheckBox
-            {
-                Content = "保存图片并插入笔记", Foreground = Brushes.Black,
-                Margin = new Thickness(8, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center,
-                Visibility = allowSaveToNote ? Visibility.Visible : Visibility.Collapsed,
-                ToolTip = "保存 PNG 并在原光标处插入引用；笔记内容仍需 Ctrl+S 保存"
-            };
-            actions.Children.Add(_saveToNote);
             AddButton(actions, "复制", () => Complete(false));
             AddButton(actions, "钉图", () => Complete(true));
-            AddButton(actions, "取消", () => DialogResult = false);
             _toolbar = new Border
             {
-                Background = Brushes.White, BorderBrush = Brushes.DeepSkyBlue,
-                BorderThickness = new Thickness(1), Padding = new Thickness(4),
+                Background = Brushes.Transparent, BorderThickness = new Thickness(0), Padding = new Thickness(0),
                 Child = actions, Cursor = Cursors.Arrow, Visibility = Visibility.Collapsed
             };
             _canvas.Children.Add(_toolbar);
@@ -100,7 +90,7 @@ namespace FileManagerTool.Views
 
         private void BeginSelection(object sender, MouseButtonEventArgs args)
         {
-            if (_toolbar.IsMouseOver) return;
+            if (_toolbar.IsMouseOver || _editor != null) return;
             Result = null;
             _toolbar.Visibility = Visibility.Collapsed;
             _hint.Visibility = Visibility.Collapsed;
@@ -150,29 +140,37 @@ namespace FileManagerTool.Views
             Result = new CroppedBitmap(_screen, pixels);
             Result.Freeze();
             SelectionOrigin = new Point(Left + Selection.Left, Top + Selection.Top);
+            _selection.Visibility = Visibility.Collapsed;
+            UpdateShade();
+            double initialScale = Selection.Width / Result.PixelWidth;
+            _editor = new ScreenshotEditor(Result, initialScale) { Width = Selection.Width, Height = Selection.Height };
+            _editor.Width = Math.Min(_canvas.ActualWidth, _editor.Width);
+            _editor.Height = Math.Min(_canvas.ActualHeight, _editor.Height);
+            Canvas.SetLeft(_editor, Math.Min(Selection.Left, _canvas.ActualWidth - _editor.Width));
+            Canvas.SetTop(_editor, Math.Min(Selection.Top, _canvas.ActualHeight - _editor.Height));
+            _canvas.Children.Add(_editor);
+            Panel.SetZIndex(_toolbar, 1);
             _toolbar.Visibility = Visibility.Visible;
             _toolbar.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
             double width = _toolbar.DesiredSize.Width, height = _toolbar.DesiredSize.Height;
             Canvas.SetLeft(_toolbar, Math.Max(0, Math.Min(_canvas.ActualWidth - width, Selection.Right - width)));
-            double top = Selection.Bottom + 8;
-            if (top + height > _canvas.ActualHeight) top = Math.Max(0, Selection.Top - height - 8);
+            double top = Canvas.GetTop(_editor) + _editor.Height + 8;
+            if (top + height > _canvas.ActualHeight)
+                top = Canvas.GetTop(_editor) >= height + 8 ? Canvas.GetTop(_editor) - height - 8 : Math.Max(0, _canvas.ActualHeight - height);
             Canvas.SetTop(_toolbar, top);
         }
 
         private void Complete(bool pin)
         {
-            if (Result == null) return;
+            if (_editor == null) return;
+            Result = _editor.Export();
             if (!pin)
             {
-                try { Clipboard.SetImage(Result); }
-                catch (COMException)
-                {
-                    MessageBox.Show(this, "剪贴板正被其他程序占用，请重试复制，或选择钉图。", "复制未完成");
-                    return;
-                }
+                if (!_editor.Copy(this)) return;
             }
             PinRequested = pin;
             DialogResult = true;
         }
+
     }
 }

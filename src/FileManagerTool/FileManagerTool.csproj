@@ -29,6 +29,8 @@
     <PackageReference Include="System.Data.SQLite.Core" Version="1.0.118"/>
     <PackageReference Include="Markdig" Version="0.37.0"/>
     <PackageReference Include="AvalonEdit" Version="6.3.1.120"/>
+    <PackageReference Include="Tesseract" Version="5.2.0"/>
+    <PackageReference Include="PdfPig" Version="0.1.9"/>
   </ItemGroup>
   <ItemGroup>
     <ApplicationDefinition Include="App.xaml"/>
@@ -38,8 +40,11 @@
     <None Include="app.manifest"/>
     <None Include="App.config"/>
     <Resource Include="..\..\assets\FileManagerTool.png"><Link>Assets\FileManagerTool.png</Link></Resource>
+    <Resource Include="..\..\assets\FileManagerTool.ico"><Link>Assets\FileManagerTool.ico</Link></Resource>
     <Content Include="..\..\artifacts\dependencies\wpf-redist\x86\D3DCompiler_47.dll"><Link>x86\D3DCompiler_47.dll</Link><CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory></Content>
     <Content Include="..\..\artifacts\dependencies\wpf-redist\x64\D3DCompiler_47.dll"><Link>x64\D3DCompiler_47.dll</Link><CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory></Content>
+    <Content Include="..\..\artifacts\dependencies\ocr\tessdata\eng.traineddata"><Link>tessdata\eng.traineddata</Link><CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory></Content>
+    <Content Include="..\..\artifacts\dependencies\ocr\tessdata\chi_sim.traineddata"><Link>tessdata\chi_sim.traineddata</Link><CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory></Content>
   </ItemGroup>
   <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets"/>
 </Project>

@@ -54,7 +54,7 @@ namespace FileManagerTool.Services
         public static void Save(NoteSnapshot snapshot, string text)
         {
             if (!File.Exists(snapshot.Path) || !Hash(File.ReadAllBytes(snapshot.Path)).SequenceEqual(snapshot.Hash))
-                throw new IOException("文件已在外部修改或移动。请先保留当前内容，再重新载入文件，避免覆盖其他修改。");
+                throw new IOException("文件已在外部修改或移动。请先保留当前内容，再重新加载文件，避免覆盖其他修改。");
             byte[] bytes = snapshot.Preamble.Concat(snapshot.Encoding.GetBytes(text)).ToArray();
             string temporary = snapshot.Path + "." + Guid.NewGuid().ToString("N") + ".tmp";
             string backup = temporary + ".bak";
@@ -65,7 +65,7 @@ namespace FileManagerTool.Services
                 if (!Hash(File.ReadAllBytes(backup)).SequenceEqual(snapshot.Hash))
                 {
                     if (Hash(File.ReadAllBytes(snapshot.Path)).SequenceEqual(Hash(bytes))) File.Replace(backup, snapshot.Path, null);
-                    throw new IOException("保存时检测到外部修改。当前编辑内容仍保留在标签页中，请重新载入后合并修改。");
+                    throw new IOException("保存时检测到外部修改。当前编辑内容仍保留在标签页中，请重新加载后合并修改。");
                 }
                 snapshot.Text = text; snapshot.Hash = Hash(bytes);
                 File.Delete(backup);

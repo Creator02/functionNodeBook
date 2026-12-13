@@ -52,6 +52,18 @@ namespace FileManagerTool.Services
             return path;
         }
 
+        public static void SaveImageToFile(BitmapSource image, string path)
+        {
+            var encoder = new PngBitmapEncoder();
+            encoder.Frames.Add(BitmapFrame.Create(image));
+            // Encode before opening the destination so encoding failures preserve an existing file.
+            using (var buffer = new MemoryStream())
+            {
+                encoder.Save(buffer);
+                File.WriteAllBytes(path, buffer.ToArray());
+            }
+        }
+
         public static string ImageReference(string notePath, string imagePath, bool markdown)
         {
             var folder = new Uri(Path.GetDirectoryName(Path.GetFullPath(notePath)) + Path.DirectorySeparatorChar);

@@ -167,6 +167,7 @@ internal static class Program
             Check(repository.GetTags(parent, true).Count == 0, "DeleteGroup_CascadesGroupTags");
             RunPreferencesAndRootChecks(root, repository);
             RunScreenshotChecks(root);
+            RunOcrChecks(root);
             RunFindReplaceChecks(root);
             RunDraftAndFormattingChecks(root);
             RunPreferenceCaptureChecks(root);
@@ -301,6 +302,7 @@ internal static class Program
 
     private static void RunScreenshotChecks(string root)
     {
+        RunScreenshotEditorChecks(root);
         var display = new System.Windows.Size(1280, 720);
         var pixels = ScreenCaptureService.GetPixelBounds(new System.Windows.Rect(100, 50, 200, 100), display, 1920, 1080);
         Check(pixels == new System.Windows.Int32Rect(150, 75, 300, 150), "Capture_ScaledDisplay_MapsToPhysicalPixels");
@@ -589,7 +591,7 @@ internal static class Program
         RunUi(() => view.FormatTextAsync(true));
         Check(editor.Text.Contains("\"x\": 2"), "Format_NoSelection_FormatsWholeDocument");
         var context = editor.ContextMenu;
-        var formatMenu = context.Items.OfType<System.Windows.Controls.MenuItem>().Single(menu => (string)menu.Header == "美化语句");
+        var formatMenu = context.Items.OfType<System.Windows.Controls.MenuItem>().Single(menu => (string)menu.Header == "整理代码格式");
         Check(formatMenu.Items.Count == 2 && formatMenu.Items.OfType<System.Windows.Controls.MenuItem>().Select(menu => (string)menu.Header).SequenceEqual(new[] { "格式化 JSON", "格式化 XML" }), "Format_ContextMenu_ProvidesJsonAndXmlOptions");
         view.Dispose();
         view = LoadSearchDocument(Path.Combine(root, "可编辑.json"), "{}");
@@ -892,6 +894,116 @@ internal static class Program
         result = deletion.Delete(deletion.Plan(new[] { new FileItem { Path = locked } }));
         Check(!File.Exists(locked) && view.IsDirty && view.SearchText == "物理删除前未保存内容" && new DraftStore(paths).LoadAllAsync().GetAwaiter().GetResult().Any(draft => draft.Text == view.SearchText), "PhysicalDelete_OpenDirtyEditor_PreservesBufferAndRecoveryDraft");
         string export = Path.Combine(sourceRoot, "删除后导出.txt"); Check(view.SaveAs(export, path => { }) && File.ReadAllText(export) == "物理删除前未保存内容", "PhysicalDelete_RecoveredContent_CanBeExportedWithSaveAs"); RunUi(() => view.PreserveDraftAsync()); view.Dispose();
+    }
+
+    private static void RunOcrChecks(string root)
+    {
+        string arranged = OcrTextLayout.Format(new[]
+        {
+            new OcrTextFragment { Text = "第二行右侧", Bounds = new System.Windows.Rect(300, 51, 100, 20) },
+            new OcrTextFragment { Text = "第一行左侧", Bounds = new System.Windows.Rect(10, 10, 100, 20) },
+            new OcrTextFragment { Text = "第二行左侧", Bounds = new System.Windows.Rect(10, 50, 100, 20) },
+            new OcrTextFragment { Text = "第一行右侧", Bounds = new System.Windows.Rect(300, 12, 100, 20) }
+        });
+        Check(arranged == "第一行左侧\t第一行右侧" + Environment.NewLine + "第二行左侧\t第二行右侧",
+            "OcrLayout_SeparateBlocksWithBaselineOffsets_PreservesVisualRowsAndLeftToRightOrder");
+        Check(OcrTextLayout.Format(new[]
+        {
+            new OcrTextFragment { Text = "TOP", Bounds = new System.Windows.Rect(0, 0, 40, 20) },
+            new OcrTextFragment { Text = "BOTTOM", Bounds = new System.Windows.Rect(0, 25, 80, 20) },
+            new OcrTextFragment { Text = "NEIGHBOR", Bounds = new System.Windows.Rect(50, 8, 80, 20) }
+        }) == "TOP NEIGHBOR" + Environment.NewLine + "BOTTOM", "OcrLayout_NearbyDistinctRows_DoesNotJoinThroughOverlappingFragments");
+        var visual = new DrawingVisual();
+        using (var context = visual.RenderOpen())
+        {
+            context.DrawRectangle(Brushes.White, null, new System.Windows.Rect(0, 0, 2600, 300));
+            context.DrawText(new FormattedText("FILE MANAGER OCR 12345", System.Globalization.CultureInfo.InvariantCulture,
+                System.Windows.FlowDirection.LeftToRight, new Typeface("Arial"), 52, Brushes.Black, 1.0), new System.Windows.Point(40, 30));
+            context.DrawText(new FormattedText("文件管理器 文字识别", System.Globalization.CultureInfo.GetCultureInfo("zh-CN"),
+                System.Windows.FlowDirection.LeftToRight, new Typeface("Microsoft YaHei"), 48, Brushes.Black, 1.0), new System.Windows.Point(40, 150));
+            foreach (var row in new[] { new { Text = "RIGHT ONE", Y = 30 }, new { Text = "RIGHT TWO", Y = 150 } })
+                context.DrawText(new FormattedText(row.Text, System.Globalization.CultureInfo.InvariantCulture,
+                    System.Windows.FlowDirection.LeftToRight, new Typeface("Arial"), 52, Brushes.Black, 1.0), new System.Windows.Point(1500, row.Y));
+        }
+        var image = new RenderTargetBitmap(2600, 300, 96, 96, PixelFormats.Pbgra32); image.Render(visual); image.Freeze();
+        var service = new OcrService();
+        var result = service.RecognizeAsync(image, OcrLanguage.ChineseAndEnglish, true, System.Threading.CancellationToken.None).GetAwaiter().GetResult();
+        string compact = new string(result.Text.Where(character => !char.IsWhiteSpace(character)).ToArray());
+        Check(compact.Contains("FILEMANAGEROCR12345") && compact.Contains("文件管理器") && compact.Contains("文字识别") && result.Confidence > 0,
+            "Ocr_MixedLanguageScreenshot_RecognizesChineseAndEnglishOffline");
+        var lines = result.Text.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries);
+        Check(lines.Length == 2 && lines[0].Contains("FILE MANAGER OCR 12345") && lines[0].Contains("RIGHT ONE") &&
+            lines[1].Contains("RIGHT TWO"), "Ocr_SparseScreenshotWithDistantColumns_KeepsSameRowTogether");
+        result = service.RecognizeAsync(image, OcrLanguage.English, false, System.Threading.CancellationToken.None).GetAwaiter().GetResult();
+        Check(result.Text.Contains("FILE MANAGER OCR 12345"), "Ocr_EnglishDocumentMode_RecognizesPrintedText");
+        var blank = BitmapSource.Create(200, 100, 96, 96, PixelFormats.Bgra32, null, Enumerable.Repeat((byte)255, 200 * 100 * 4).ToArray(), 200 * 4); blank.Freeze();
+        Check(string.IsNullOrWhiteSpace(service.RecognizeAsync(blank, OcrLanguage.Chinese, true, System.Threading.CancellationToken.None).GetAwaiter().GetResult().Text),
+            "Ocr_BlankImage_ReturnsEmptyResult");
+        bool missing = false;
+        try { new OcrService(Path.Combine(root, "missing-models")).RecognizeAsync(image, OcrLanguage.English, false, System.Threading.CancellationToken.None).GetAwaiter().GetResult(); }
+        catch (InvalidOperationException exception) { missing = exception.Message.Contains("eng.traineddata"); }
+        Check(missing, "Ocr_MissingLanguageModel_ReportsRepairInstructions");
+        bool canceled = false;
+        using (var cancellation = new System.Threading.CancellationTokenSource())
+        {
+            cancellation.Cancel();
+            try { service.RecognizeAsync(image, OcrLanguage.English, false, cancellation.Token).GetAwaiter().GetResult(); }
+            catch (OperationCanceledException) { canceled = true; }
+        }
+        Check(canceled, "Ocr_CanceledRequest_DoesNotStartRecognition");
+        bool invalid = false;
+        try { OcrService.LanguageCode((OcrLanguage)100); } catch (ArgumentOutOfRangeException) { invalid = true; }
+        Check(invalid, "Ocr_InvalidLanguage_RejectsUnsupportedModelName");
+        string path = Path.Combine(root, "OCR 原图.png"); ScreenCaptureService.SaveImageToFile(image, path);
+        var loaded = OcrService.LoadImage(path); File.Move(path, path + ".moved");
+        Check(loaded.PixelWidth == 2600 && loaded.IsFrozen, "Ocr_LoadOriginalImage_PreservesResolutionAndReleasesFileLock");
+        string textPath = Path.Combine(root, "OCR 文字.txt"), text = "手动校对的文字\r\nFILE MANAGER 123";
+        OcrService.SaveText(textPath, text);
+        Check(File.ReadAllText(textPath, Encoding.UTF8) == text && !File.ReadAllBytes(textPath).Take(3).SequenceEqual(new byte[] { 239, 187, 191 }),
+            "Ocr_SaveEditedText_PreservesUnicodeAsUtf8WithoutBom");
+    }
+
+    private static void RunScreenshotEditorChecks(string root)
+    {
+        var source = BitmapSource.Create(200, 120, 96, 96, PixelFormats.Bgra32, null,
+            Enumerable.Repeat((byte)255, 200 * 120 * 4).ToArray(), 200 * 4);
+        var editor = new ScreenshotEditor(source);
+        var viewport = (System.Windows.Controls.ScrollViewer)editor.Children[1];
+        var zoomSurface = (System.Windows.Controls.Border)viewport.Content;
+        var canvas = (System.Windows.Controls.Canvas)zoomSurface.Child;
+        var annotations = (System.Collections.Generic.List<System.Windows.UIElement>)typeof(ScreenshotEditor)
+            .GetField("_annotations", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance).GetValue(editor);
+        var rectangle = new System.Windows.Shapes.Rectangle { Width = 40, Height = 30, Stroke = Brushes.Red, StrokeThickness = 3 };
+        System.Windows.Controls.Canvas.SetLeft(rectangle, 20); System.Windows.Controls.Canvas.SetTop(rectangle, 20);
+        var ellipse = new System.Windows.Shapes.Ellipse { Width = 40, Height = 30, Stroke = Brushes.Red, StrokeThickness = 3 };
+        System.Windows.Controls.Canvas.SetLeft(ellipse, 80); System.Windows.Controls.Canvas.SetTop(ellipse, 20);
+        var text = new System.Windows.Controls.TextBlock { Text = "截图文字", FontSize = 20, Foreground = Brushes.Red };
+        System.Windows.Controls.Canvas.SetLeft(text, 20); System.Windows.Controls.Canvas.SetTop(text, 70);
+        foreach (var annotation in new System.Windows.UIElement[] { rectangle, ellipse, text }) { canvas.Children.Add(annotation); annotations.Add(annotation); }
+        byte[] baseline = null;
+        foreach (double zoom in new[] { 1.0, 0.5, 2.0 })
+        {
+            zoomSurface.LayoutTransform = new ScaleTransform(zoom, zoom);
+            editor.Measure(new System.Windows.Size(320, 240)); editor.Arrange(new System.Windows.Rect(0, 0, 320, 240)); editor.UpdateLayout();
+            viewport.ScrollToHorizontalOffset(50); viewport.ScrollToVerticalOffset(30);
+            var result = editor.Export();
+            byte[] bytes = new byte[200 * 120 * 4]; result.CopyPixels(bytes, 200 * 4, 0);
+            Check(result.PixelWidth == 200 && result.PixelHeight == 120 && result.IsFrozen &&
+                (baseline == null || baseline.SequenceEqual(bytes)), "CaptureEditor_Zoom" + zoom + "AndScroll_ExportsOriginalPixelCoordinates");
+            baseline = bytes;
+        }
+        Func<int, int, bool> isRed = (x, y) => baseline[(y * 200 + x) * 4 + 2] > 200 && baseline[(y * 200 + x) * 4 + 1] < 100;
+        Check(isRed(20, 30) && isRed(100, 20) && Enumerable.Range(70, 35).Any(y => Enumerable.Range(20, 90).Any(x => isRed(x, y))),
+            "CaptureEditor_RectangleEllipseAndText_AppearInExport");
+        string path = Path.Combine(root, "标注截图.png");
+        ScreenCaptureService.SaveImageToFile(editor.Export(), path);
+        var decoded = new BitmapImage(); decoded.BeginInit(); decoded.CacheOption = BitmapCacheOption.OnLoad; decoded.UriSource = new Uri(path); decoded.EndInit();
+        byte[] saved = new byte[200 * 120 * 4]; decoded.CopyPixels(saved, 200 * 4, 0);
+        Check(decoded.PixelWidth == 200 && decoded.PixelHeight == 120 && baseline.SequenceEqual(saved), "CaptureEditor_SaveAnnotatedPng_PreservesOriginalDimensionsAndAnnotations");
+        var tools = (System.Windows.Controls.WrapPanel)editor.Children[0];
+        var undo = tools.Children.OfType<System.Windows.Controls.Button>().Single(button => (string)button.Content == "撤销");
+        for (int i = 0; i < 3; i++) undo.RaiseEvent(new System.Windows.RoutedEventArgs(System.Windows.Controls.Button.ClickEvent));
+        Check(object.ReferenceEquals(editor.Export(), source) && canvas.Children.Count == 1, "CaptureEditor_UndoAllAnnotations_RestoresOriginalImage");
     }
 
     private sealed class ImageHttpHandler : System.Net.Http.HttpMessageHandler

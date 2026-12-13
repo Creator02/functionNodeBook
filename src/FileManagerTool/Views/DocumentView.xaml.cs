@@ -77,13 +77,17 @@ namespace FileManagerTool.Views
             _draftStore = draftStore; _draftKey = file.Id ?? Path.GetFullPath(file.Path);
             File = file; InitializeComponent();
             AddEditorContextMenu();
+            Editor.TextArea.PreviewKeyDown += (sender, args) =>
+            {
+                if (args.Key == Key.V && Keyboard.Modifiers == ModifierKeys.Control && PasteClipboardImage()) args.Handled = true;
+            };
             _draftTimer.Tick += async (sender, args) =>
             {
                 try { await PreserveDraftAsync(); }
                 catch (Exception exception)
                 {
                     App.Log(exception.ToString());
-                    Notice.Text = "草稿留存失败，请及时 Ctrl+S 保存或另存为：" + exception.Message;
+                    Notice.Text = "草稿保留失败，请及时 Ctrl+S 保存或另存为：" + exception.Message;
                     Notice.Visibility = Visibility.Visible;
                     if (!_disposed) _draftTimer.Start();
                 }
@@ -106,6 +110,7 @@ namespace FileManagerTool.Views
 
         public async Task LoadAsync(int sheet = 0, NoteDraft draft = null)
         {
+            RecognizeImage.Visibility = Visibility.Collapsed;
             int version = ++_loadVersion;
             UpdateFile(File);
             Player.Stop(); _mediaTimer.Stop();
@@ -136,11 +141,11 @@ namespace FileManagerTool.Views
                     _loading = false;
                     EditorPanel.Visibility = Visibility.Visible;
                     Message.Visibility = Visibility.Collapsed;
-                    if (Editor.Text.Length > 200000) { Notice.Text = "前 20 万字符启用实时渲染，其余内容按源文显示，保存使用完整文本。"; Notice.Visibility = Visibility.Visible; }
+                    if (Editor.Text.Length > 200000) { Notice.Text = "前 20 万个字符显示排版效果，其余内容显示原文。保存时会保留全部内容。"; Notice.Visibility = Visibility.Visible; }
                     if (recovered)
                     {
-                        Notice.Text = _draftKey.StartsWith("reload-", StringComparison.Ordinal) ? "这是重新载入前保留的草稿副本，请使用另存为导出。" :
-                            conflict ? "已恢复未保存草稿；原文件已变化或不可用。直接保存会检查冲突，可另存为后比较合并。" : "已恢复未保存草稿。Ctrl+S 写入原文件；关闭时继续保留草稿。";
+                        Notice.Text = _draftKey.StartsWith("reload-", StringComparison.Ordinal) ? "这是重新加载前保留的修改，可通过“另存为”保存。" :
+                            conflict ? "已恢复草稿，但原文件已变化或暂时无法找到。建议先另存为，再与原文件比较。" : "已恢复未保存的内容。按 Ctrl+S 保存到原文件；关闭后仍会保留草稿。";
                         Notice.Visibility = Visibility.Visible;
                     }
                     else if (draft != null && _draftStore != null) await _draftStore.DeleteAsync(_draftKey);
@@ -152,7 +157,7 @@ namespace FileManagerTool.Views
                 Notice.Text = preview.Notice; Notice.Visibility = string.IsNullOrEmpty(preview.Notice) ? Visibility.Collapsed : Visibility.Visible;
                 switch (preview.Kind)
                 {
-                    case "image": ImagePreview.Source = preview.Image; ImagePreview.Visibility = Visibility.Visible; break;
+                    case "image": ImagePreview.Source = preview.Image; ImagePreview.Visibility = RecognizeImage.Visibility = Visibility.Visible; break;
                     case "text": TextPreview.Text = preview.Text; TextPreview.Visibility = Visibility.Visible; break;
                     case "document":
                         var document = new FlowDocument { FontFamily = new FontFamily("Microsoft YaHei UI"), FontSize = 14, PagePadding = new Thickness(20) };
@@ -187,15 +192,15 @@ namespace FileManagerTool.Views
             string path = File.Path, before = Editor.Text;
             int caret = Editor.CaretOffset;
             var snapshot = await Task.Run(() => NoteFileService.Load(path));
-            if (_disposed || Editor.Text != before || File.Path != path) throw new InvalidOperationException("文件内容或路径已变化，未执行重新载入，请重试。");
+            if (_disposed || Editor.Text != before || File.Path != path) throw new InvalidOperationException("文件内容或路径已变化，未执行重新加载，请重试。");
             NoteDraft backup = null;
             if (IsDirty)
             {
-                if (_draftStore == null) throw new InvalidOperationException("无法留存旧修改，已取消重新载入。");
+                if (_draftStore == null) throw new InvalidOperationException("无法保留原来的修改，已取消重新加载。");
                 backup = NoteDraft.Capture("reload-" + Guid.NewGuid().ToString("N"), _snapshot, before, Editor.SelectionStart, Editor.SelectionLength, caret);
-                backup.Original.Path = Path.Combine(Path.GetDirectoryName(path), Path.GetFileNameWithoutExtension(path) + "（重载前草稿-" + DateTime.Now.ToString("yyyyMMdd_HHmmss_fff") + "-" + Guid.NewGuid().ToString("N").Substring(0, 6) + "）" + Path.GetExtension(path));
+                backup.Original.Path = Path.Combine(Path.GetDirectoryName(path), Path.GetFileNameWithoutExtension(path) + "（重新加载前的草稿-" + DateTime.Now.ToString("yyyyMMdd_HHmmss_fff") + "-" + Guid.NewGuid().ToString("N").Substring(0, 6) + "）" + Path.GetExtension(path));
                 await _draftStore.SaveAsync(backup);
-                if (_disposed || Editor.Text != before || File.Path != path) throw new InvalidOperationException("文件内容或路径已变化，旧修改已留存为恢复草稿；未重新载入，请重试。");
+                if (_disposed || Editor.Text != before || File.Path != path) throw new InvalidOperationException("文件内容或路径已变化，原来的修改已保留为草稿；未重新加载，请重试。");
             }
             _draftTimer.Stop();
             _loading = true;
@@ -208,7 +213,7 @@ namespace FileManagerTool.Views
                 Editor.CaretOffset = Math.Min(caret, Editor.Document.TextLength);
             }
             finally { _loading = false; }
-            Notice.Text = backup == null ? "已重新载入磁盘内容。" : "已重新载入磁盘内容；旧修改保留在独立的“重载前草稿”标签页中。";
+            Notice.Text = backup == null ? "已重新加载文件内容。" : "已重新加载文件内容；原来的修改保留在独立的“重新加载前的草稿”标签页中。";
             Notice.Visibility = Visibility.Visible;
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(DocumentTitle)));
             if (_draftStore != null) await _draftStore.DeleteAsync(_draftKey);
@@ -229,7 +234,7 @@ namespace FileManagerTool.Views
         private async void ClearSavedDraft()
         {
             try { await PreserveDraftAsync(); }
-            catch (Exception exception) { App.Log(exception.ToString()); Notice.Text = "原文件已保存，但草稿状态未同步，将自动重试。"; Notice.Visibility = Visibility.Visible; ScheduleDraft(); }
+            catch (Exception exception) { App.Log(exception.ToString()); Notice.Text = "原文件已保存，但草稿记录暂时未能更新，程序会自动重试。"; Notice.Visibility = Visibility.Visible; ScheduleDraft(); }
         }
 
         private void AddEditorContextMenu()
@@ -240,10 +245,15 @@ namespace FileManagerTool.Views
             menu.Items.Add(new Separator());
             menu.Items.Add(new MenuItem { Header = "剪切", Command = ApplicationCommands.Cut, CommandTarget = Editor.TextArea });
             menu.Items.Add(new MenuItem { Header = "复制", Command = ApplicationCommands.Copy, CommandTarget = Editor.TextArea });
-            menu.Items.Add(new MenuItem { Header = "粘贴", Command = ApplicationCommands.Paste, CommandTarget = Editor.TextArea });
+            var paste = new MenuItem { Header = "粘贴" };
+            paste.Click += (sender, args) =>
+            {
+                if (!PasteClipboardImage()) ApplicationCommands.Paste.Execute(null, Editor.TextArea);
+            };
+            menu.Items.Add(paste);
             menu.Items.Add(new MenuItem { Header = "全选", Command = ApplicationCommands.SelectAll, CommandTarget = Editor.TextArea });
             menu.Items.Add(new Separator());
-            var format = new MenuItem { Header = "美化语句" };
+            var format = new MenuItem { Header = "整理代码格式" };
             foreach (bool json in new[] { true, false })
             {
                 var item = new MenuItem { Header = json ? "格式化 JSON" : "格式化 XML" };
@@ -260,6 +270,28 @@ namespace FileManagerTool.Views
             menu.Opened += (sender, args) => refreshImages.Visibility = Editor.MarkdownEnabled ? Visibility.Visible : Visibility.Collapsed;
             menu.Items.Add(refreshImages);
             Editor.ContextMenu = menu;
+        }
+
+        private bool PasteClipboardImage()
+        {
+            if (_snapshot == null || _disposed || !Clipboard.ContainsImage()) return false;
+            try
+            {
+                var image = Clipboard.GetImage();
+                if (image == null) return false;
+                string folder = Path.Combine(Path.GetDirectoryName(Path.GetFullPath(File.Path)), "截图");
+                Directory.CreateDirectory(folder);
+                string path = Path.Combine(folder, "截图_" + Guid.NewGuid().ToString("N") + ".png");
+                ScreenCaptureService.SaveImageToFile(image, path);
+                InsertScreenshot(path, Editor.CaretOffset);
+                return true;
+            }
+            catch (Exception exception)
+            {
+                Notice.Text = "粘贴截图未完成：" + exception.Message;
+                Notice.Visibility = Visibility.Visible;
+                return true;
+            }
         }
 
         public async Task FormatTextAsync(bool json)
@@ -315,6 +347,12 @@ namespace FileManagerTool.Views
         private void OnVolumeChanged(object sender, RoutedPropertyChangedEventArgs<double> args) { if (Player != null) Player.Volume = args.NewValue; }
         private void OnMediaOpened(object sender, RoutedEventArgs args) { MediaPosition.Maximum = Player.NaturalDuration.HasTimeSpan ? Math.Max(1, Player.NaturalDuration.TimeSpan.TotalSeconds) : 1; }
         private void OnMediaFailed(object sender, ExceptionRoutedEventArgs args) { Notice.Text = "系统无法播放此文件。" + args.ErrorException.Message; Notice.Visibility = Visibility.Visible; }
+        private void OnRecognizeImage(object sender, RoutedEventArgs args)
+        {
+            string path = File.Path;
+            new OcrResultWindow(OwnerWindow, () => Task.Run(() => OcrService.LoadImage(path))).ShowDialog();
+        }
+
         public void Dispose() { _disposed = true; _loadVersion++; _draftTimer.Stop(); _mediaTimer.Stop(); Editor.DisposeImages(); Player.Close(); }
     }
 }

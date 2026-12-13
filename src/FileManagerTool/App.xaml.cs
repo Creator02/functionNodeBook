@@ -9,6 +9,8 @@ namespace FileManagerTool
     public partial class App : Application
     {
         private Mutex _instance;
+        private EventWaitHandle _activation;
+        private RegisteredWaitHandle _activationWait;
 
         protected override void OnStartup(StartupEventArgs e)
         {
@@ -17,10 +19,17 @@ namespace FileManagerTool
             _instance = new Mutex(true, "Local\\FileManagerTool.Desktop", out created);
             if (!created)
             {
-                MessageBox.Show("文件管理器已在运行，请查看任务栏。", "文件管理器");
+                try { using (var activation = EventWaitHandle.OpenExisting("Local\\FileManagerTool.Activate")) activation.Set(); }
+                catch (WaitHandleCannotBeOpenedException) { MessageBox.Show("文件管理器正在启动，请稍后从任务栏或托盘打开。", "文件管理器"); }
                 Shutdown();
                 return;
             }
+            _activation = new EventWaitHandle(false, EventResetMode.AutoReset, "Local\\FileManagerTool.Activate");
+            _activationWait = ThreadPool.RegisterWaitForSingleObject(_activation, (state, timedOut) =>
+            {
+                if (!Dispatcher.HasShutdownStarted)
+                    Dispatcher.BeginInvoke(new Action(() => (MainWindow as MainWindow)?.RestoreFromTray()));
+            }, null, Timeout.Infinite, false);
             DispatcherUnhandledException += (sender, args) =>
             {
                 args.Handled = true;
@@ -44,6 +53,8 @@ namespace FileManagerTool
 
         protected override void OnExit(ExitEventArgs e)
         {
+            _activationWait?.Unregister(null);
+            _activation?.Dispose();
             if (_instance != null) _instance.Dispose();
             base.OnExit(e);
         }

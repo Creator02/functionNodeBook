@@ -1,5 +1,9 @@
 .vs/
 **/bin/
+!/bin/
+/bin/*
+!/bin/*.bat
+!/bin/*.sh
 **/obj/
 packages/
 artifacts/*

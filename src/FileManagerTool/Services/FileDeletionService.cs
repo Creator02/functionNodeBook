@@ -12,7 +12,7 @@ namespace FileManagerTool.Services
         public bool IsDirectory { get; internal set; }
         internal string Identity { get; set; }
         internal bool ExistedAtPlanning { get; set; }
-        public string Display => (IsDirectory ? "目录（含全部内容）：" : "文件：") + Path;
+        public string Display => (IsDirectory ? "文件夹（含全部内容）：" : "文件：") + Path;
     }
 
     public sealed class DeletionResult
@@ -52,9 +52,9 @@ namespace FileManagerTool.Services
         private void Validate(string path)
         {
             if (string.Equals(path, System.IO.Path.GetPathRoot(path).TrimEnd('\\', '/'), StringComparison.OrdinalIgnoreCase))
-                throw new InvalidOperationException("不能物理删除驱动器或共享根目录。");
+                throw new InvalidOperationException("不能永久删除整个磁盘或共享文件夹的根目录。");
             if (Within(_paths.Root, path) || Within(path, _paths.State) || Within(path, _paths.Cache) || Within(path, _paths.Root) && !Within(path, _paths.Data))
-                throw new InvalidOperationException("不能物理删除程序目录、应用状态、缓存或包含程序的上级目录：" + path);
+                throw new InvalidOperationException("不能永久删除程序所在的文件夹、设置、缓存或包含程序的上级文件夹：" + path);
         }
 
         public DeletionResult Delete(IReadOnlyList<DeletionTarget> approvedTargets)

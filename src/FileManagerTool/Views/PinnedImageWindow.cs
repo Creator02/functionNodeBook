@@ -9,39 +9,49 @@ namespace FileManagerTool.Views
 {
     public sealed class PinnedImageWindow : Window
     {
-        public PinnedImageWindow(BitmapSource image, Point origin)
+        public PinnedImageWindow(BitmapSource image, Point origin, double initialScale)
         {
-            Title = "钉图";
+            Title = "固定到屏幕";
             WindowStyle = WindowStyle.None;
             ResizeMode = ResizeMode.NoResize;
             Topmost = true;
             ShowInTaskbar = false;
             Foreground = Brushes.White;
-            Background = Brushes.Black;
+            Background = Brushes.Transparent;
             var area = SystemParameters.WorkArea;
-            var dpi = VisualTreeHelper.GetDpi(Application.Current.MainWindow);
-            double scale = Math.Min(1, Math.Min((area.Width - 4) / (image.PixelWidth / dpi.DpiScaleX), (area.Height - 36) / (image.PixelHeight / dpi.DpiScaleY)));
-            Width = Math.Max(160, image.PixelWidth / dpi.DpiScaleX * scale + 2);
-            Height = image.PixelHeight / dpi.DpiScaleY * scale + 34;
+            double scale = Math.Max(0.01, initialScale);
+            Width = (image.PixelWidth + 2) * scale;
+            Height = (image.PixelHeight + 2) * scale;
             Left = Math.Max(area.Left, Math.Min(origin.X, area.Right - Width));
             Top = Math.Max(area.Top, Math.Min(origin.Y, area.Bottom - Height));
-            var grid = new Grid();
-            grid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(32) });
-            grid.RowDefinitions.Add(new RowDefinition());
-            var header = new DockPanel { Background = new SolidColorBrush(Color.FromRgb(36, 42, 52)) };
-            var close = new Button { Content = "×", Width = 32, Padding = new Thickness(0), Margin = new Thickness(0), ToolTip = "关闭钉图", Foreground = Brushes.Black };
+            var preview = new ScreenshotEditor(image, scale);
+            Content = preview;
+            var copy = new MenuItem { Header = "复制" };
+            copy.Click += (sender, args) => preview.Copy(this);
+            preview.ContextMenu.Items.Add(new Separator());
+            preview.ContextMenu.Items.Add(copy);
+            var close = new MenuItem { Header = "销毁图片" };
             close.Click += (sender, args) => Close();
-            DockPanel.SetDock(close, Dock.Right);
-            header.Children.Add(close);
-            header.Children.Add(new TextBlock { Text = "钉图 · 拖动移动", VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 0, 0) });
-            grid.Children.Add(header);
-            var preview = new Image { Source = image, Stretch = Stretch.Uniform };
-            Grid.SetRow(preview, 1);
-            grid.Children.Add(preview);
-            Content = new Border { BorderBrush = Brushes.DeepSkyBlue, BorderThickness = new Thickness(1), Child = grid };
-            header.MouseLeftButtonDown += (sender, args) => { if (!close.IsMouseOver) DragMove(); };
-            preview.MouseLeftButtonDown += (sender, args) => DragMove();
+            preview.ContextMenu.Items.Add(close);
+            preview.DisplaySizeChanged += (width, height) =>
+            {
+                Width = width;
+                Height = height;
+                Left = Math.Max(area.Left, Math.Min(Left, area.Right - Width));
+                Top = Math.Max(area.Top, Math.Min(Top, area.Bottom - Height));
+            };
+            preview.PreviewMouseLeftButtonDown += (sender, args) =>
+            {
+                if (preview.IsBrowsing && !args.Handled)
+                {
+                    try { DragMove(); } catch (InvalidOperationException) { }
+                    args.Handled = true;
+                }
+            };
             KeyDown += (sender, args) => { if (args.Key == Key.Escape) Close(); };
         }
+
+        public PinnedImageWindow(BitmapSource image, Point origin)
+            : this(image, origin, 1) { }
     }
 }

@@ -63,6 +63,11 @@ Source: "{#BuildDirectory}\x86\SQLite.Interop.dll"; DestDir: "{app}\x86"; Flags:
 Source: "{#BuildDirectory}\x64\SQLite.Interop.dll"; DestDir: "{app}\x64"; Flags: ignoreversion
 Source: "{#BuildDirectory}\x86\D3DCompiler_47.dll"; DestDir: "{app}\x86"; Flags: ignoreversion
 Source: "{#BuildDirectory}\x64\D3DCompiler_47.dll"; DestDir: "{app}\x64"; Flags: ignoreversion
+Source: "{#BuildDirectory}\x86\tesseract50.dll"; DestDir: "{app}\x86"; Flags: ignoreversion
+Source: "{#BuildDirectory}\x86\leptonica-1.82.0.dll"; DestDir: "{app}\x86"; Flags: ignoreversion
+Source: "{#BuildDirectory}\x64\tesseract50.dll"; DestDir: "{app}\x64"; Flags: ignoreversion
+Source: "{#BuildDirectory}\x64\leptonica-1.82.0.dll"; DestDir: "{app}\x64"; Flags: ignoreversion
+Source: "{#BuildDirectory}\tessdata\*.traineddata"; DestDir: "{app}\tessdata"; Flags: ignoreversion
 Source: "..\docs\THIRD-PARTY-NOTICES.md"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\docs\licenses\*.txt"; DestDir: "{app}\licenses"; Flags: ignoreversion
 Source: "{#FrameworkInstaller}"; DestName: "ndp48.exe"; Flags: dontcopy nocompression

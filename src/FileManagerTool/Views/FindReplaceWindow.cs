@@ -18,11 +18,11 @@ namespace FileManagerTool.Views
         private readonly Action<DocumentView> _activateDocument;
         private readonly TextBox _find = new TextBox();
         private readonly TextBox _replace = new TextBox();
-        private readonly CheckBox _matchCase = new CheckBox { Content = "匹配大小写" };
+        private readonly CheckBox _matchCase = new CheckBox { Content = "区分大小写" };
         private readonly CheckBox _wholeWord = new CheckBox { Content = "全词匹配" };
-        private readonly CheckBox _reverse = new CheckBox { Content = "反向查找" };
+        private readonly CheckBox _reverse = new CheckBox { Content = "向前查找", ToolTip = "从光标位置向文件开头查找。" };
         private readonly CheckBox _wrap = new CheckBox { Content = "循环查找", IsChecked = true };
-        private readonly CheckBox _newline = new CheckBox { Content = "正则 . 匹配换行" };
+        private readonly CheckBox _newline = new CheckBox { Content = "允许“.”匹配换行", ToolTip = "仅用于正则表达式模式；勾选后，“.”也可以匹配换行符。" };
         private readonly ComboBox _mode = new ComboBox { Width = 180, ItemsSource = new[] { "普通", @"扩展（\n、\r、\t、\xHH）", "正则表达式" }, SelectedIndex = 0 };
         private readonly ComboBox _scope = new ComboBox { Width = 155, ItemsSource = new[] { "当前文件", "所有打开文件" }, SelectedIndex = 0 };
         private readonly TabControl _tabs = new TabControl();
@@ -64,7 +64,7 @@ namespace FileManagerTool.Views
             Foreground = new SolidColorBrush(Color.FromRgb(32, 36, 43));
             ShowInTaskbar = false;
             WindowStartupLocation = WindowStartupLocation.CenterOwner;
-            System.Windows.Automation.AutomationProperties.SetName(_find, "查找目标");
+            System.Windows.Automation.AutomationProperties.SetName(_find, "查找内容");
             System.Windows.Automation.AutomationProperties.SetName(_replace, "替换为");
             System.Windows.Automation.AutomationProperties.SetName(_results, "查找结果");
             _workspace = new Grid { Margin = new Thickness(18) };
@@ -75,7 +75,7 @@ namespace FileManagerTool.Views
             _tabs.SelectedIndex = 0;
             AddRow(_tabs, 0);
             var fields = new StackPanel { Margin = new Thickness(0, 12, 0, 0) };
-            fields.Children.Add(InputRow("查找目标", _find));
+            fields.Children.Add(InputRow("查找内容", _find));
             _replacementRow = InputRow("替换为", _replace);
             fields.Children.Add(_replacementRow);
             AddRow(fields, 1);
@@ -90,7 +90,7 @@ namespace FileManagerTool.Views
             var searchSettings = new WrapPanel { Margin = new Thickness(0, 6, 0, 0) };
             searchSettings.Children.Add(new TextBlock { Text = "查找模式：", VerticalAlignment = VerticalAlignment.Center });
             searchSettings.Children.Add(_mode);
-            searchSettings.Children.Add(new TextBlock { Text = "  下一个 / 计数范围：", VerticalAlignment = VerticalAlignment.Center });
+            searchSettings.Children.Add(new TextBlock { Text = "  查找范围：", VerticalAlignment = VerticalAlignment.Center });
             searchSettings.Children.Add(_scope);
             options.Children.Add(searchSettings);
             _replace.ToolTip = "留空可删除匹配内容。正则模式支持 $1、${名称} 等捕获组引用。";

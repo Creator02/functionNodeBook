@@ -39,8 +39,11 @@ namespace FileManagerTool
         private HotkeyService _hotkey;
         private AppPreferences _preferences;
         private FindReplaceWindow _findReplace;
-        private bool _loadingTree, _capturing, _closed;
+        private bool _loadingTree, _capturing, _closed, _convertingPdf;
         private bool _closingInProgress, _exitApproved;
+        private bool _exitRequested;
+        private TrayIconService _tray;
+        private WindowState _stateBeforeHide = WindowState.Maximized;
         private bool _deletingFiles;
         private readonly HashSet<DocumentView> _closingDocuments = new HashSet<DocumentView>();
         private int _refreshVersion;
@@ -66,10 +69,10 @@ namespace FileManagerTool
             SourceInitialized += (sender, args) =>
             {
                 _hotkey = new HotkeyService(this, AppPreferences.ParseShortcut(_preferences.Shortcuts["Capture"]));
-                _hotkey.Pressed += () => Dispatcher.BeginInvoke(new Action(async () => await CaptureAsync()));
+                _hotkey.Pressed += () => Dispatcher.BeginInvoke(new Action(CaptureAsync));
             };
             Loaded += OnLoaded; Closing += OnClosing;
-            Closed += (sender, args) => { _closed = true; foreach (var pin in _pinnedImages.ToArray()) pin.Close(); _refreshVersion++; _refreshTimer.Stop(); _hotkey?.Dispose(); _watchers.Dispose(); foreach (var document in _documents) document.Dispose(); };
+            Closed += (sender, args) => { _closed = true; _tray?.Dispose(); foreach (var pin in _pinnedImages.ToArray()) pin.Close(); _refreshVersion++; _refreshTimer.Stop(); _hotkey?.Dispose(); _watchers.Dispose(); foreach (var document in _documents) document.Dispose(); };
         }
 
         private async void OnLoaded(object sender, RoutedEventArgs args)
@@ -91,11 +94,11 @@ namespace FileManagerTool
                         new FileItem { Id = draft.DocumentId, Path = draft.Original.Path };
                     await OpenDocumentAsync(file, draft);
                 }
-                if (drafts.Count > 0) _viewModel.Status = "已恢复 " + drafts.Count + " 份草稿；Ctrl+S 保存原文件，关闭时继续保留草稿。";
+                if (drafts.Count > 0) _viewModel.Status = "已恢复 " + drafts.Count + " 份草稿；按 Ctrl+S 保存到原文件，关闭后仍会保留草稿。";
             }
             catch (Exception exception) { App.Log(exception.ToString()); MessageBox.Show(this, "草稿恢复未完成，已保留草稿数据库。\n" + exception.Message, "草稿恢复"); }
             if (_closed || _closingInProgress) return;
-            if (!_hotkey.Registered) MessageBox.Show(this, _preferences.Shortcuts["Capture"] + " 已被其他程序占用，可通过首选项修改，或通过“文件 → 截图”使用。", "截图快捷键");
+            if (!_hotkey.Registered) MessageBox.Show(this, _preferences.Shortcuts["Capture"] + " 已被其他程序占用，可通过设置修改，或通过“文件 → 截图”使用。", "截图快捷键");
         }
 
         private async void OnClosing(object sender, CancelEventArgs args)
@@ -105,21 +108,56 @@ namespace FileManagerTool
             args.Cancel = true;
             if (_closingInProgress) return;
             _closingInProgress = true;
-            _findReplace?.Close();
-            IsEnabled = false;
             try
             {
+                var choice = CloseWindowChoice.Exit;
+                if (!_exitRequested)
+                {
+                    var dialog = new CloseWindowDialog(this);
+                    if (dialog.ShowDialog() != true) return;
+                    choice = dialog.Choice;
+                }
+                _exitRequested = false;
+                if (choice == CloseWindowChoice.Cancel) return;
+                _findReplace?.Close();
+                IsEnabled = false;
                 foreach (var document in _documents.ToArray()) await document.PreserveDraftAsync();
-                _exitApproved = true;
+                if (choice == CloseWindowChoice.Background)
+                {
+                    if (_tray == null) _tray = new TrayIconService(Dispatcher, RestoreFromTray, RequestExit);
+                    _tray.Show();
+                    _stateBeforeHide = WindowState == WindowState.Minimized ? WindowState.Normal : WindowState;
+                    Hide();
+                }
+                else _exitApproved = true;
             }
             catch (Exception exception)
             {
                 App.Log(exception.ToString());
-                MessageBox.Show("草稿未能完整留存，已取消退出。请 Ctrl+S 保存或另存为后重试。\n" + exception.Message, "退出未完成", MessageBoxButton.OK, MessageBoxImage.Warning);
+                MessageBox.Show(this, "暂时无法关闭窗口。请先保存笔记，再重试。\n" + exception.Message, "关闭未完成", MessageBoxButton.OK, MessageBoxImage.Warning);
             }
             finally { IsEnabled = true; _closingInProgress = false; }
             // Finish the original Closing event before requesting the approved close.
             if (_exitApproved) _ = Dispatcher.BeginInvoke(new Action(Close));
+        }
+
+        internal void RestoreFromTray()
+        {
+            if (_closed || _closingInProgress) return;
+            if (!IsVisible) { Show(); WindowState = _stateBeforeHide; }
+            if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
+            _tray?.Hide();
+            Activate();
+        }
+
+        private void RequestExit()
+        {
+            if (_closed || _closingInProgress) return;
+            RestoreFromTray();
+            _exitRequested = true;
+            Close();
+            // A blocked close must not bypass the next close-choice prompt.
+            _exitRequested = false;
         }
 
         private static IEnumerable<NavigationNode> Flatten(IEnumerable<NavigationNode> roots)
@@ -175,7 +213,7 @@ namespace FileManagerTool
                 var file = files.FirstOrDefault(item => item.Id == document.File.Id);
                 if (file != null) document.UpdateFile(file);
             }
-            _viewModel.Status = files.Count + " 项文件与目录 · " + files.Count(file => !file.Exists) + " 项不可用 · 截图 " + _preferences.Shortcuts["Capture"];
+            _viewModel.Status = files.Count + " 项文件和文件夹 · " + files.Count(file => !file.Exists) + " 项暂时找不到 · 截图 " + _preferences.Shortcuts["Capture"];
             if (GroupTree.SelectedNodes.Count > 1) _viewModel.Status += " · 已选择 " + GroupTree.SelectedNodes.Count + " 项";
             if (openFileId != null)
             {
@@ -209,7 +247,7 @@ namespace FileManagerTool
                 node.Children.Clear(); foreach (var child in children) node.Children.Add(child);
                 _watchers.Reset(_repository.GetFiles(), _groups);
             }
-            catch (Exception exception) { node.NeedsDirectoryLoad = true; _viewModel.Status = "目录加载未完成：" + exception.Message; }
+            catch (Exception exception) { node.NeedsDirectoryLoad = true; _viewModel.Status = "文件夹加载未完成：" + exception.Message; }
         }
 
         private async Task OpenDocumentAsync(FileItem file, NoteDraft draft = null)
@@ -258,9 +296,9 @@ namespace FileManagerTool
                 if (active != null && _documents.Contains(active)) DocumentTabs.SelectedItem = active;
                 else if (_documents.Count > 0) DocumentTabs.SelectedIndex = Math.Max(0, Math.Min(activeIndex, _documents.Count - 1));
                 UpdateWorkspace();
-                _viewModel.Status = "已关闭 " + targets.Length + " 个标签；未保存内容已留存草稿。";
+                _viewModel.Status = "已关闭 " + targets.Length + " 个标签页；未保存的内容已保留为草稿。";
             }
-            catch (Exception exception) { if (!_closed) MessageBox.Show(this, "草稿留存失败，未关闭标签页。\n" + exception.Message, "关闭未完成"); }
+            catch (Exception exception) { if (!_closed) MessageBox.Show(this, "草稿保留失败，未关闭标签页。\n" + exception.Message, "关闭未完成"); }
             finally { foreach (var document in targets) { document.IsEnabled = true; _closingDocuments.Remove(document); } }
         }
         private void OnCloseTab(object sender, RoutedEventArgs args) { CloseDocument(((Button)sender).Tag as DocumentView); args.Handled = true; }
@@ -279,7 +317,7 @@ namespace FileManagerTool
             if (dialog.ShowDialog(this) != true) return;
             string destination = Path.GetFullPath(dialog.FileName);
             if (_repository.GetFiles().Any(file => file.Id != document.File.Id && string.Equals(file.Path, destination, StringComparison.OrdinalIgnoreCase)))
-            { MessageBox.Show(this, "目标文件已在资料库中引用，请选择其他路径，避免合并或覆盖已有引用。", "另存为"); return; }
+            { MessageBox.Show(this, "这个文件已添加到文件管理器中。请选择其他位置或文件名。", "另存为"); return; }
             if (_documents.Any(other => other != document && string.Equals(other.File.Path, destination, StringComparison.OrdinalIgnoreCase)))
             { MessageBox.Show(this, "目标文件已在其他标签页打开，请选择其他路径。", "另存为"); return; }
             // State and cache are removed on uninstall and must never hold user-owned exports.
@@ -293,7 +331,7 @@ namespace FileManagerTool
             var button = DocumentTabs.Template.FindName("HiddenTabsButton", DocumentTabs) as Button;
             if (panel == null || button == null) return;
             button.Visibility = panel.HiddenTabs.Count > 0 ? Visibility.Visible : Visibility.Hidden;
-            button.ToolTip = "展开隐藏的标签页（" + panel.HiddenTabs.Count + "）";
+            button.ToolTip = "查看更多标签页（" + panel.HiddenTabs.Count + "）";
         }
 
         private void OnHiddenTabs(object sender, RoutedEventArgs args)
@@ -350,7 +388,7 @@ namespace FileManagerTool
                 Process.Start(new ProcessStartInfo("explorer.exe", "\"" + folder + "\"") { UseShellExecute = true });
                 return Task.CompletedTask;
             });
-            AddTabAction(menu.Items, "重新载入", async () => await ReloadDocumentAsync(document));
+            AddTabAction(menu.Items, "重新加载", async () => await ReloadDocumentAsync(document));
             return menu;
         }
 
@@ -375,7 +413,7 @@ namespace FileManagerTool
                 if (_closed || !_documents.Contains(document)) return;
                 if (backup != null) await OpenDocumentAsync(new FileItem { Id = backup.DocumentId, Path = backup.Original.Path }, backup);
                 DocumentTabs.SelectedItem = document;
-                _viewModel.Status = backup == null ? "已重新载入：" + document.File.Path : "已重新载入；旧修改保留在“重载前草稿”标签页，可另存为。";
+                _viewModel.Status = backup == null ? "已重新加载：" + document.File.Path : "已重新加载；原来的修改保留在“重新加载前的草稿”标签页，可另存为。";
             }
             finally { document.IsEnabled = true; _closingDocuments.Remove(document); }
         }
@@ -390,7 +428,7 @@ namespace FileManagerTool
             }
             _viewModel.Status = ActiveDocument.File.Path;
         }
-        private void OnExit(object sender, RoutedEventArgs args) { Close(); }
+        private void OnExit(object sender, RoutedEventArgs args) { RequestExit(); }
         private void OnWindowKeyDown(object sender, KeyEventArgs args)
         {
             if (_deletingFiles) { args.Handled = true; return; }
@@ -435,7 +473,7 @@ namespace FileManagerTool
         }
         private async void OnAddDirectoryGroup(object sender, RoutedEventArgs args)
         {
-            string path = PickFolder("选择关联的磁盘目录"); if (path == null) return;
+            string path = PickFolder("选择要建为分组的文件夹"); if (path == null) return;
             string name = Path.GetFileName(path.TrimEnd('\\'));
             string id = _repository.AddGroup(string.IsNullOrEmpty(name) ? path : name, null, path);
             _selectedGroup = _repository.GetGroups().First(group => group.Id == id); await RefreshFilesAsync();
@@ -457,24 +495,24 @@ namespace FileManagerTool
             if (_deletingFiles) return;
             var selected = GroupTree.SelectedNodes.ToArray();
             if (selected.Length == 0 || selected.Any(node => node.Group == null))
-            { MessageBox.Show(this, "请选择要移除的分组。文件和目录不能单独移除，只能随所属分组一起移除引用。", "移除分组及内容"); return; }
+            { MessageBox.Show(this, "请先选择要移除的分组。若只想移除文件或文件夹，请选择“从列表移除（保留原文件）”。", "移除分组（保留原文件）"); return; }
             var ids = selected.Select(node => node.Group.Id).Distinct().ToArray();
-            if (MessageBox.Show(this, "移除选中的 " + ids.Length + " 个分组及其所有下级分组和文件引用？\n只清理分组、引用及不再使用的标签记录；磁盘文件、目录和 data 文件均不删除，已打开的编辑也会保留。", "移除分组及内容", MessageBoxButton.OKCancel) != MessageBoxResult.OK) return;
+            if (MessageBox.Show(this, "移除选中的 " + ids.Length + " 个分组及其子分组？\n原文件和文件夹不会删除，已打开的内容会保留。不再使用的标签记录会一并清理。", "移除分组（保留原文件）", MessageBoxButton.OKCancel) != MessageBoxResult.OK) return;
             GroupTree.IsEnabled = false;
             try { await Task.Run(() => _repository.DeleteGroups(ids)); await RefreshFilesAsync(); }
             finally { GroupTree.IsEnabled = true; }
         }
         private async void OnAddFiles(object sender, RoutedEventArgs args)
         {
-            if (!RequireGroup()) return; var dialog = new OpenFileDialog { Multiselect = true, Title = "引用文件" };
+            if (!RequireGroup()) return; var dialog = new OpenFileDialog { Multiselect = true, Title = "添加文件" };
             if (dialog.ShowDialog(this) == true) await AddPathsAsync(dialog.FileNames, false);
         }
         private async void OnImportFiles(object sender, RoutedEventArgs args)
         {
-            if (!RequireGroup()) return; var dialog = new OpenFileDialog { Multiselect = true, Title = "导入文件副本" };
+            if (!RequireGroup()) return; var dialog = new OpenFileDialog { Multiselect = true, Title = "复制文件到分组" };
             if (dialog.ShowDialog(this) == true) await AddPathsAsync(dialog.FileNames, true);
         }
-        private async void OnAddFolder(object sender, RoutedEventArgs args) { if (!RequireGroup()) return; string path = PickFolder("选择需要引用的目录"); if (path != null) await AddPathsAsync(new[] { path }, false); }
+        private async void OnAddFolder(object sender, RoutedEventArgs args) { if (!RequireGroup()) return; string path = PickFolder("选择要添加的文件夹（保留在原位置）"); if (path != null) await AddPathsAsync(new[] { path }, false); }
         private async Task AddPathsAsync(string[] paths, bool copy)
         {
             string groupId = _selectedGroup.Id; string directory = copy ? _paths.GroupDirectory(groupId) : null; string last = null;
@@ -518,7 +556,7 @@ namespace FileManagerTool
             if (_deletingFiles || _closingInProgress) return;
             var selected = GroupTree.SelectedNodes.ToArray();
             if (selected.Length == 0) return;
-            if (physical && selected.Any(node => node.File == null && string.IsNullOrEmpty(node.Group?.SourcePath))) { _viewModel.Status = "虚拟分组没有对应磁盘目录，请使用逻辑删除或移除分组及内容。"; return; }
+            if (physical && selected.Any(node => node.File == null && string.IsNullOrEmpty(node.Group?.SourcePath))) { _viewModel.Status = "这个分组没有对应的文件夹。若要移除它，请选择“移除分组（保留原文件）”。"; return; }
             _deletingFiles = true;
             GroupTree.IsEnabled = false;
             var locked = new List<DocumentView>();
@@ -528,7 +566,7 @@ namespace FileManagerTool
                 {
                     await Task.Run(() => _repository.DeleteReferences(selected));
                     await RefreshFilesAsync();
-                    _viewModel.Status = "已逻辑删除 " + selected.Length + " 项引用/分组；磁盘文件、文件标签及已打开的编辑保留。可通过“引用文件/目录”重新加入。";
+                    _viewModel.Status = "已从列表移除 " + selected.Length + " 项；原文件、文件标签和已打开的内容均保留。文件和文件夹可通过“添加文件”或“添加文件夹”重新加入。";
                     return;
                 }
                 var deletion = new FileDeletionService(_paths);
@@ -540,16 +578,16 @@ namespace FileManagerTool
                 foreach (var document in affected) await document.PreserveDraftAsync();
                 var result = await Task.Run(() => deletion.Delete(plan));
                 try { await Task.Run(() => _repository.ForgetDeletedPaths(result.Deleted)); }
-                catch (Exception exception) { throw new IOException("磁盘删除已执行，但引用清理失败。请刷新检查不可用项目；不能通过重试恢复已删除的文件。", exception); }
+                catch (Exception exception) { throw new IOException("文件删除操作已执行，但列表未能更新。请刷新列表，检查无法找到的项目。再次操作无法恢复已删除的文件。", exception); }
                 await RefreshFilesAsync();
-                _viewModel.Status = "已物理删除 " + result.Deleted.Count + " 项；已打开的未保存内容保留为草稿，可另存为。";
+                _viewModel.Status = "已永久删除 " + result.Deleted.Count + " 项；已打开的未保存内容保留为草稿，可另存为。";
                 if (result.Errors.Count > 0)
                 {
                     _viewModel.Status += " · " + result.Errors.Count + " 项失败";
-                    MessageBox.Show(this, "以下项目未完整删除，目录中可能已有部分内容被删除；失败项目的引用仍保留。\n\n" + string.Join("\n", result.Errors), "部分删除未完成", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    MessageBox.Show(this, "以下项目未能全部删除，文件夹中的部分内容可能已删除。未能删除的项目仍保留在列表中。\n\n" + string.Join("\n", result.Errors), "部分删除未完成", MessageBoxButton.OK, MessageBoxImage.Warning);
                 }
             }
-            catch (Exception exception) { if (!_closed) MessageBox.Show(this, exception.Message, physical ? "物理删除未完成" : "逻辑删除未完成", MessageBoxButton.OK, MessageBoxImage.Warning); }
+            catch (Exception exception) { if (!_closed) MessageBox.Show(this, exception.Message, physical ? "永久删除未完成" : "从列表移除未完成", MessageBoxButton.OK, MessageBoxImage.Warning); }
             finally
             {
                 foreach (var document in locked) { document.IsEnabled = true; _closingDocuments.Remove(document); }
@@ -563,22 +601,23 @@ namespace FileManagerTool
             foreach (var item in GroupTree.ContextMenu.Items.OfType<MenuItem>())
             {
                 string header = item.Header as string;
-                item.IsEnabled = header == "新建顶层分组…" || selected.Count > 0;
+                item.IsEnabled = header == "新建分组…" || selected.Count > 0;
                 if (selected.Count == 0) continue;
                 if (header == "重命名分组…") item.IsEnabled = single && _selectedNode?.Group != null;
-                if (header == "移除分组及内容…") item.IsEnabled = selected.All(node => node.Group != null);
-                if (header == "逻辑删除（仅移除引用）…") item.IsEnabled = selected.All(node => node.File != null || node.Group != null);
-                if (header == "物理删除（删除磁盘文件）…") item.IsEnabled = selected.All(node => node.File != null || !string.IsNullOrEmpty(node.Group?.SourcePath));
-                if (header == "外部打开" || header == "定位" || header == "重新关联…") item.IsEnabled = single && _selectedNode?.File != null;
-                if (header == "将目录建为分组") item.IsEnabled = single && _selectedNode?.File?.IsDirectory == true;
-                if (header == "新建笔记…" || header == "新建子分组…" || header == "引用文件…") item.IsEnabled = oneGroup;
+                if (header == "移除分组（保留原文件）…") item.IsEnabled = selected.All(node => node.Group != null);
+                if (header == "从列表移除（保留原文件）…") item.IsEnabled = selected.All(node => node.File != null || node.Group != null);
+                if (header == "永久删除文件…") item.IsEnabled = selected.All(node => node.File != null || !string.IsNullOrEmpty(node.Group?.SourcePath));
+                if (header == "用其他程序打开" || header == "打开所在文件夹" || header == "重新选择文件位置…") item.IsEnabled = single && _selectedNode?.File != null;
+                if (header == "转为 DOCX") item.IsEnabled = single && _selectedNode?.File != null && !_selectedNode.File.IsDirectory && _selectedNode.File.Exists && string.Equals(Path.GetExtension(_selectedNode.File.Path), ".pdf", StringComparison.OrdinalIgnoreCase);
+                if (header == "用此文件夹新建分组") item.IsEnabled = single && _selectedNode?.File?.IsDirectory == true;
+                if (header == "新建笔记…" || header == "新建子分组…" || header == "添加文件…") item.IsEnabled = oneGroup;
             }
         }
         private NavigationNode[] GetTagTargets()
         {
             var targets = GroupTree.SelectedNodes.Where(node => node.Group != null || node.File != null)
                 .GroupBy(node => node.Group != null ? "group:" + node.Group.Id : "file:" + node.File.Id).Select(group => group.First()).ToArray();
-            if (targets.Length == 0) MessageBox.Show(this, "请先选择文件、目录或分组。", "标签");
+            if (targets.Length == 0) MessageBox.Show(this, "请先选择文件、文件夹或分组。", "标签");
             return targets;
         }
         private string[] TagsFor(NavigationNode[] targets) => targets.SelectMany(node => _repository.GetTags(node.Group?.Id ?? node.File.Id, node.Group != null)).Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(tag => tag, StringComparer.OrdinalIgnoreCase).ToArray();
@@ -586,7 +625,7 @@ namespace FileManagerTool
         {
             var targets = GetTagTargets(); if (targets.Length == 0) return;
             var tags = await Task.Run(() => TagsFor(targets));
-            MessageBox.Show(this, tags.Length == 0 ? "尚未添加标签。" : string.Join("\n", tags), (targets.Length == 1 ? targets[0].Name : "选中 " + targets.Length + " 项的合并标签") + " · 标签");
+            MessageBox.Show(this, tags.Length == 0 ? "尚未添加标签。" : string.Join("\n", tags), (targets.Length == 1 ? targets[0].Name : "选中 " + targets.Length + " 项的全部标签") + " · 标签");
         }
         private async void OnAddTags(object sender, RoutedEventArgs args)
         {
@@ -608,53 +647,79 @@ namespace FileManagerTool
         private async void OnRelink(object sender, RoutedEventArgs args)
         {
             var file = FileForAction(sender); if (file == null) return; string path;
-            if (file.IsDirectory) path = PickFolder("选择目录的新位置");
+            if (file.IsDirectory) path = PickFolder("选择文件夹的新位置");
             else { var dialog = new OpenFileDialog { Title = "选择“" + file.Name + "”的新位置" }; path = dialog.ShowDialog(this) == true ? dialog.FileName : null; }
             if (path == null) return; _repository.Relink(file.Id, path); await RefreshFilesAsync();
         }
         private void OnExternalOpen(object sender, RoutedEventArgs args) { var file = FileForAction(sender); if (file != null) Process.Start(new ProcessStartInfo(file.Path) { UseShellExecute = true }); }
+        private async void OnConvertPdfToDocx(object sender, RoutedEventArgs args)
+        {
+            var file = FileForAction(sender);
+            if (_convertingPdf || file == null || file.IsDirectory || !file.Exists || !string.Equals(Path.GetExtension(file.Path), ".pdf", StringComparison.OrdinalIgnoreCase)) return;
+            var save = new SaveFileDialog
+            {
+                Title = "选择 DOCX 保存位置",
+                InitialDirectory = Path.GetDirectoryName(file.Path),
+                FileName = Path.GetFileNameWithoutExtension(file.Path) + ".docx",
+                DefaultExt = ".docx",
+                AddExtension = true,
+                OverwritePrompt = false,
+                Filter = "Word 文档 (*.docx)|*.docx"
+            };
+            if (save.ShowDialog(this) != true) return;
+            if (File.Exists(save.FileName) || Directory.Exists(save.FileName))
+            {
+                MessageBox.Show(this, "目标文件已存在，请选择其他名称。原文件未被覆盖。", "PDF 转 DOCX", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+            var modeChoice = MessageBox.Show(this,
+                "选择转换模式：\n\n是：可编辑版，提取文字并恢复可识别的表格、图片和书签标题。\n\n否：文字优先，跳过表格和图片处理。",
+                "PDF 转 DOCX · 转换模式", MessageBoxButton.YesNoCancel, MessageBoxImage.Question);
+            if (modeChoice == MessageBoxResult.Cancel) return;
+            var mode = modeChoice == MessageBoxResult.Yes ? PdfToDocxMode.EditableLayout : PdfToDocxMode.TextOnly;
+            string groupId = _selectedGroup?.Id;
+            _convertingPdf = true;
+            try
+            {
+                _viewModel.Status = "准备转换 PDF…";
+                var progress = new Progress<PdfConversionProgress>(value => _viewModel.Status = "正在转换 PDF：第 " + value.CurrentPage + "/" + value.TotalPages + " 页（" + value.Percent + "%）");
+                string outputPath = await Task.Run(() => PdfToDocxService.Convert(file.Path, save.FileName, mode, progress));
+                string outputId = null;
+                if (groupId != null) outputId = _repository.AddPath(groupId, outputPath);
+                await RefreshFilesAsync(outputId);
+                await OpenDocumentAsync(new FileItem { Id = outputId ?? Guid.NewGuid().ToString("N"), Path = outputPath });
+                _viewModel.Status = "已生成并打开 DOCX：" + outputPath + "（原 PDF 保留）";
+            }
+            catch (Exception exception)
+            {
+                _viewModel.Status = "PDF 转 DOCX 未完成。";
+                MessageBox.Show(this, exception.Message, "PDF 转 DOCX", MessageBoxButton.OK, MessageBoxImage.Warning);
+            }
+            finally { _convertingPdf = false; }
+        }
         private void OnLocate(object sender, RoutedEventArgs args) { var file = FileForAction(sender); if (file != null) Process.Start(new ProcessStartInfo("explorer.exe", "/select,\"" + file.Path + "\"") { UseShellExecute = true }); }
         private void OnDragOver(object sender, DragEventArgs args) { args.Effects = args.Data.GetDataPresent(DataFormats.FileDrop) ? DragDropEffects.Link : DragDropEffects.None; args.Handled = true; }
         private async void OnDrop(object sender, DragEventArgs args) { if (args.Data.GetDataPresent(DataFormats.FileDrop) && RequireGroup()) await AddPathsAsync((string[])args.Data.GetData(DataFormats.FileDrop), false); }
 
-        private async void OnCapture(object sender, RoutedEventArgs args) { await CaptureAsync(); }
-        private async Task CaptureAsync()
+        private void OnCapture(object sender, RoutedEventArgs args) { CaptureAsync(); }
+        private void CaptureAsync()
         {
             if (_capturing || _closed || _closingInProgress || _deletingFiles) return;
-            var note = IsActive && ActiveDocument?.HasNoteFocus == true ? ActiveDocument : null;
-            int offset = note?.NoteInsertionOffset ?? 0;
             _capturing = true;
             try
             {
-                CaptureWindow capture;
-                bool completed;
-                try
-                {
-                    Hide();
-                    await Task.Delay(180);
-                    if (_closed) return;
-                    capture = new CaptureWindow(note != null);
-                    completed = capture.ShowDialog() == true;
-                }
-                finally { if (!_closed) { Show(); Activate(); } }
+                if (_closed) return;
+                var capture = new CaptureWindow();
+                bool completed = capture.ShowDialog() == true;
                 if (!completed || _closed) return;
                 if (capture.PinRequested)
                 {
-                    var pin = new PinnedImageWindow(capture.Result, capture.SelectionOrigin);
+                    var pin = new PinnedImageWindow(capture.Result, capture.SelectionOrigin, capture.DisplayScale) { ShowActivated = false };
                     _pinnedImages.Add(pin);
                     pin.Closed += (sender, args) => _pinnedImages.Remove(pin);
                     pin.Show();
                 }
-                _viewModel.Status = capture.PinRequested ? "截图已钉在桌面，可拖动，点击 × 关闭" : "截图已复制到剪贴板";
-                if (capture.SaveToNote && note != null)
-                {
-                    string folder = _repository.GetSetting("screenshotDirectory");
-                    if (string.IsNullOrWhiteSpace(folder)) folder = Path.Combine(Path.GetDirectoryName(note.File.Path), "截图");
-                    ValidateScreenshotFolder(folder);
-                    string path = ScreenCaptureService.SaveImage(capture.Result, folder);
-                    note.InsertScreenshot(path, offset);
-                    _viewModel.Status += " · 图片已保存并插入原笔记，Ctrl+S 保存笔记：" + path;
-                }
+                _viewModel.Status = capture.PinRequested ? "截图已钉图" : "截图已复制到剪贴板";
             }
             catch (Exception exception)
             {
@@ -699,7 +764,7 @@ namespace FileManagerTool
         private void ValidateScreenshotFolder(string folder)
         {
             string fullPath = Path.GetFullPath(folder).TrimEnd('\\') + "\\";
-            foreach (string reserved in new[] { _paths.State, _paths.Cache }) if (fullPath.StartsWith(reserved.TrimEnd('\\') + "\\", StringComparison.OrdinalIgnoreCase)) throw new ArgumentException("请选择用户文件目录或 data 目录，state 和 cache 会在卸载时清除。");
+            foreach (string reserved in new[] { _paths.State, _paths.Cache }) if (fullPath.StartsWith(reserved.TrimEnd('\\') + "\\", StringComparison.OrdinalIgnoreCase)) throw new ArgumentException("请选择保存文档的文件夹或程序的 data 文件夹。state 和 cache 文件夹会在卸载时清空，请不要在其中保存截图。");
         }
         private sealed class WindowHandle : Forms.IWin32Window
         {

@@ -10,7 +10,7 @@ namespace FileManagerTool.Services
     public sealed class AppPreferences
     {
         public static readonly string[] Actions = { "New", "Save", "SaveAs", "Close", "Refresh", "Capture" };
-        public static readonly string[] Labels = { "新建笔记", "保存", "另存为", "关闭标签页", "刷新目录", "全局截图" };
+        public static readonly string[] Labels = { "新建笔记", "保存", "另存为", "关闭标签页", "刷新列表", "全局截图" };
         private static readonly string[] Defaults = { "Ctrl+N", "Ctrl+S", "Ctrl+Shift+S", "Ctrl+W", "F5", "Ctrl+Alt+S" };
         public string Background { get; set; } = "#F4F6FA";
         public string ScreenshotDirectory { get; set; }
@@ -54,7 +54,7 @@ namespace FileManagerTool.Services
             }
             if (!string.IsNullOrWhiteSpace(ScreenshotDirectory))
             {
-                if (!Path.IsPathRooted(ScreenshotDirectory)) throw new ArgumentException("请选择截图保存目录的完整路径。");
+                if (!Path.IsPathRooted(ScreenshotDirectory)) throw new ArgumentException("请选择截图保存文件夹的完整路径。");
                 ScreenshotDirectory = Path.GetFullPath(ScreenshotDirectory);
             }
             else ScreenshotDirectory = null;

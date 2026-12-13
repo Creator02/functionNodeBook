@@ -36,9 +36,9 @@ namespace FileManagerTool.Models
         public string Tags { get; set; }
         public string GroupName { get; set; }
         public string Name => System.IO.Path.GetFileName(Path.TrimEnd('\\', '/'));
-        public string Kind => IsDirectory ? "目录" : System.IO.Path.GetExtension(Path).TrimStart('.').ToUpperInvariant();
-        public string Storage => Managed ? "工具内保存" : "磁盘引用";
+        public string Kind => IsDirectory ? "文件夹" : System.IO.Path.GetExtension(Path).TrimStart('.').ToUpperInvariant();
+        public string Storage => Managed ? "工具内保存" : "原位置文件";
         public bool Exists => IsDirectory ? Directory.Exists(Path) : File.Exists(Path);
-        public string Availability => Exists ? "可用" : "文件不可用";
+        public string Availability => Exists ? "可用" : "暂时找不到文件";
     }
 }

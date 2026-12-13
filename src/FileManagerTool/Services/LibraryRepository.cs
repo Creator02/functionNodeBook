@@ -167,8 +167,8 @@ PRAGMA user_version=2;";
         {
             path = Path.GetFullPath(path);
             bool isDirectory = Directory.Exists(path);
-            if (!isDirectory && !File.Exists(path)) throw new FileNotFoundException("文件或目录不存在。", path);
-            if (managed && !path.StartsWith(_paths.Data.TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)) throw new ArgumentException("工具管理文件必须位于 data 目录。");
+            if (!isDirectory && !File.Exists(path)) throw new FileNotFoundException("找不到文件或文件夹。", path);
+            if (managed && !path.StartsWith(_paths.Data.TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)) throw new ArgumentException("保存在程序中的文件必须放在 data 文件夹内。");
             string identity = FileIdentity.Read(path);
             lock (_gate)
             using (var connection = Open())
@@ -282,7 +282,7 @@ ORDER BY f.IsDirectory DESC,f.Path COLLATE NOCASE", groupId, search ?? ""))
         {
             path = Path.GetFullPath(path);
             bool isDirectory = Directory.Exists(path);
-            if (!isDirectory && !File.Exists(path)) throw new FileNotFoundException("目标文件不可用。", path);
+            if (!isDirectory && !File.Exists(path)) throw new FileNotFoundException("找不到所选文件，请检查文件位置。", path);
             lock (_gate)
             using (var connection = Open())
             using (var command = Command(connection, "UPDATE Files SET Path=@p0,Identity=@p1,IsDirectory=@p2,Managed=@p4 WHERE Id=@p3", path, FileIdentity.Read(path), isDirectory ? 1 : 0, fileId, path.StartsWith(_paths.Data.TrimEnd('\\') + "\\", StringComparison.OrdinalIgnoreCase) ? 1 : 0)) command.ExecuteNonQuery();
